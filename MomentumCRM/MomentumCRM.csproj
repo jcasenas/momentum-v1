@@ -1,4 +1,4 @@
-<?xml version="1.0" encoding="utf-8"?>
+﻿<?xml version="1.0" encoding="utf-8"?>
 <Project ToolsVersion="15.0" xmlns="http://schemas.microsoft.com/developer/msbuild/2003">
   <Import Project="$(MSBuildExtensionsPath)\$(MSBuildToolsVersion)\Microsoft.Common.props" Condition="Exists('$(MSBuildExtensionsPath)\$(MSBuildToolsVersion)\Microsoft.Common.props')" />
   <PropertyGroup>
@@ -87,398 +87,398 @@
     <Compile Include="Form1.Designer.cs">
       <DependentUpon>Form1.cs</DependentUpon>
     </Compile>
-    <Compile Include="Forms\AgencyDialog.cs">
+    <Compile Include="UserManagement\AgencyDialog.cs">
       <SubType>Form</SubType>
     </Compile>
-    <Compile Include="Forms\AgencyEditDialog.cs">
+    <Compile Include="UserManagement\AgencyEditDialog.cs">
       <SubType>Form</SubType>
     </Compile>
-    <Compile Include="Forms\BranchDialog.cs">
+    <Compile Include="BranchManagement\BranchDialog.cs">
       <SubType>Form</SubType>
     </Compile>
-    <Compile Include="Forms\ChangePasswordDialog.cs">
+    <Compile Include="UserManagement\ChangePasswordDialog.cs">
       <SubType>Form</SubType>
     </Compile>
-    <Compile Include="Forms\ChangePlanDialog.cs">
+    <Compile Include="SubscriptionAndTerms\ChangePlanDialog.cs">
       <SubType>Form</SubType>
     </Compile>
-    <Compile Include="Forms\ChartDetailDialog.cs">
+    <Compile Include="BIDashboard\ChartDetailDialog.cs">
       <SubType>Form</SubType>
     </Compile>
-    <Compile Include="Forms\ChartDetailDialog.Designer.cs">
+    <Compile Include="BIDashboard\ChartDetailDialog.Designer.cs">
       <DependentUpon>ChartDetailDialog.cs</DependentUpon>
     </Compile>
-    <Compile Include="Forms\ConnectionDialog.cs">
+    <Compile Include="Shared\ConnectionDialog.cs">
       <SubType>Form</SubType>
     </Compile>
-    <Compile Include="Forms\ContentRequestDialog.cs">
+    <Compile Include="ContentRequestManagement\ContentRequestDialog.cs">
       <SubType>Form</SubType>
     </Compile>
-    <Compile Include="Forms\ContentRequestDialog.Designer.cs">
+    <Compile Include="ContentRequestManagement\ContentRequestDialog.Designer.cs">
       <DependentUpon>ContentRequestDialog.cs</DependentUpon>
     </Compile>
-    <Compile Include="Forms\ContractDialog.cs">
+    <Compile Include="RetainerAndContractManagement\ContractDialog.cs">
       <SubType>Form</SubType>
     </Compile>
-    <Compile Include="Forms\ContractDialog.Designer.cs">
+    <Compile Include="RetainerAndContractManagement\ContractDialog.Designer.cs">
       <DependentUpon>ContractDialog.cs</DependentUpon>
     </Compile>
-    <Compile Include="Forms\CustomerDialog.cs">
+    <Compile Include="CustomerManagement\CustomerDialog.cs">
       <SubType>Form</SubType>
     </Compile>
-    <Compile Include="Forms\CustomerDialog.Designer.cs">
+    <Compile Include="CustomerManagement\CustomerDialog.Designer.cs">
       <DependentUpon>CustomerDialog.cs</DependentUpon>
     </Compile>
-    <Compile Include="Forms\DeliverableActionDialog.cs">
+    <Compile Include="ContentDeliverableSubmission\DeliverableActionDialog.cs">
       <SubType>Form</SubType>
     </Compile>
-    <Compile Include="Forms\DeliverableDialog.cs">
+    <Compile Include="ContentDeliverableSubmission\DeliverableDialog.cs">
       <SubType>Form</SubType>
     </Compile>
-    <Compile Include="Forms\InteractionDialog.cs">
+    <Compile Include="FeedbackAndInquiryRecording\InteractionDialog.cs">
       <SubType>Form</SubType>
     </Compile>
-    <Compile Include="Forms\InteractionDialog.Designer.cs">
+    <Compile Include="FeedbackAndInquiryRecording\InteractionDialog.Designer.cs">
       <DependentUpon>InteractionDialog.cs</DependentUpon>
     </Compile>
-    <Compile Include="Forms\LoginForm.cs">
+    <Compile Include="UserManagement\LoginForm.cs">
       <SubType>Form</SubType>
     </Compile>
-    <Compile Include="Forms\LoginForm.Designer.cs">
+    <Compile Include="UserManagement\LoginForm.Designer.cs">
       <DependentUpon>LoginForm.cs</DependentUpon>
     </Compile>
-    <Compile Include="Forms\PasswordDialog.cs">
+    <Compile Include="UserManagement\PasswordDialog.cs">
       <SubType>Form</SubType>
     </Compile>
-    <Compile Include="Forms\PasswordDialog.Designer.cs">
+    <Compile Include="UserManagement\PasswordDialog.Designer.cs">
       <DependentUpon>PasswordDialog.cs</DependentUpon>
     </Compile>
-    <Compile Include="Forms\PaymentDialog.cs">
+    <Compile Include="PaymentRecording\PaymentDialog.cs">
       <SubType>Form</SubType>
     </Compile>
-    <Compile Include="Forms\PaymentDialog.Designer.cs">
+    <Compile Include="PaymentRecording\PaymentDialog.Designer.cs">
       <DependentUpon>PaymentDialog.cs</DependentUpon>
     </Compile>
-    <Compile Include="Forms\PlanDialog.cs">
+    <Compile Include="SubscriptionAndTerms\PlanDialog.cs">
       <SubType>Form</SubType>
     </Compile>
-    <Compile Include="Forms\PlatformCaptionEditor.cs">
+    <Compile Include="ContentDeliverableSubmission\PlatformCaptionEditor.cs">
       <SubType>Component</SubType>
     </Compile>
-    <Compile Include="Forms\PromotionDialog.cs">
+    <Compile Include="PromotionManagement\PromotionDialog.cs">
       <SubType>Form</SubType>
     </Compile>
-    <Compile Include="Forms\PromotionDialog.Designer.cs">
+    <Compile Include="PromotionManagement\PromotionDialog.Designer.cs">
       <DependentUpon>PromotionDialog.cs</DependentUpon>
     </Compile>
-    <Compile Include="Forms\PublishTermsDialog.cs">
+    <Compile Include="SubscriptionAndTerms\PublishTermsDialog.cs">
       <SubType>Form</SubType>
     </Compile>
-    <Compile Include="Forms\ReportsForm.cs">
+    <Compile Include="ReportGeneration\ReportsForm.cs">
       <SubType>Form</SubType>
     </Compile>
-    <Compile Include="Forms\ReportsForm.Designer.cs">
+    <Compile Include="ReportGeneration\ReportsForm.Designer.cs">
       <DependentUpon>ReportsForm.cs</DependentUpon>
     </Compile>
-    <Compile Include="Forms\RetainerDialog.cs">
+    <Compile Include="RetainerAndContractManagement\RetainerDialog.cs">
       <SubType>Form</SubType>
     </Compile>
-    <Compile Include="Forms\RetainerDialog.Designer.cs">
+    <Compile Include="RetainerAndContractManagement\RetainerDialog.Designer.cs">
       <DependentUpon>RetainerDialog.cs</DependentUpon>
     </Compile>
-    <Compile Include="Forms\ReviewDialog.cs">
+    <Compile Include="ContentRequestApproval\ReviewDialog.cs">
       <SubType>Form</SubType>
     </Compile>
-    <Compile Include="Forms\ReviewDialog.Designer.cs">
+    <Compile Include="ContentRequestApproval\ReviewDialog.Designer.cs">
       <DependentUpon>ReviewDialog.cs</DependentUpon>
     </Compile>
-    <Compile Include="Forms\ShellForm.cs">
+    <Compile Include="Shared\ShellForm.cs">
       <SubType>Form</SubType>
     </Compile>
-    <Compile Include="Forms\ShellForm.Designer.cs">
+    <Compile Include="Shared\ShellForm.Designer.cs">
       <DependentUpon>ShellForm.cs</DependentUpon>
     </Compile>
-    <Compile Include="Forms\TermsDialog.cs">
+    <Compile Include="SubscriptionAndTerms\TermsDialog.cs">
       <SubType>Form</SubType>
     </Compile>
-    <Compile Include="Forms\TermsDialog.Designer.cs">
+    <Compile Include="SubscriptionAndTerms\TermsDialog.Designer.cs">
       <DependentUpon>TermsDialog.cs</DependentUpon>
     </Compile>
-    <Compile Include="Forms\TierDialog.cs">
+    <Compile Include="RetainerAndContractManagement\TierDialog.cs">
       <SubType>Form</SubType>
     </Compile>
-    <Compile Include="Forms\TierDialog.Designer.cs">
+    <Compile Include="RetainerAndContractManagement\TierDialog.Designer.cs">
       <DependentUpon>TierDialog.cs</DependentUpon>
     </Compile>
-    <Compile Include="Forms\UserDialog.cs">
+    <Compile Include="UserManagement\UserDialog.cs">
       <SubType>Form</SubType>
     </Compile>
-    <Compile Include="Forms\UserDialog.Designer.cs">
+    <Compile Include="UserManagement\UserDialog.Designer.cs">
       <DependentUpon>UserDialog.cs</DependentUpon>
     </Compile>
-    <Compile Include="Forms\ViewDialog.cs">
+    <Compile Include="Shared\ViewDialog.cs">
       <SubType>Form</SubType>
     </Compile>
-    <Compile Include="Forms\VoidReasonDialog.cs">
+    <Compile Include="PaymentRecording\VoidReasonDialog.cs">
       <SubType>Form</SubType>
     </Compile>
-    <Compile Include="Forms\VoidReasonDialog.Designer.cs">
+    <Compile Include="PaymentRecording\VoidReasonDialog.Designer.cs">
       <DependentUpon>VoidReasonDialog.cs</DependentUpon>
     </Compile>
-    <Compile Include="Helpers\App.cs" />
-    <Compile Include="Helpers\Brand.cs" />
-    <Compile Include="Helpers\DashboardInsights.cs" />
-    <Compile Include="Helpers\F.cs" />
-    <Compile Include="Helpers\LinkUtil.cs" />
-    <Compile Include="Helpers\LocalDatabase.cs" />
-    <Compile Include="Helpers\NativeMethods.cs" />
-    <Compile Include="Helpers\Painter.cs" />
-    <Compile Include="Helpers\PhoneFormats.cs" />
-    <Compile Include="Helpers\PhoneInput.cs" />
-    <Compile Include="Helpers\PlatformInsights.cs" />
-    <Compile Include="Helpers\ReportPdf.cs" />
-    <Compile Include="Helpers\TextUtil.cs" />
-    <Compile Include="Helpers\Theme.cs" />
-    <Compile Include="Models\AgencyDto.cs" />
-    <Compile Include="Models\BranchDto.cs" />
-    <Compile Include="Models\ContentRequestDto.cs" />
-    <Compile Include="Models\ContractDto.cs" />
-    <Compile Include="Models\CustomerDto.cs" />
-    <Compile Include="Models\CustomerOption.cs" />
-    <Compile Include="Models\DashboardDto.cs" />
-    <Compile Include="Models\DeliverableDto.cs" />
-    <Compile Include="Models\ErrorResponse.cs" />
-    <Compile Include="Models\FeaturesDto.cs" />
-    <Compile Include="Models\InteractionDto.cs" />
-    <Compile Include="Models\InteractionKind.cs" />
-    <Compile Include="Models\LoginResponse.cs" />
-    <Compile Include="Models\ManagerDto.cs" />
-    <Compile Include="Models\NotificationDto.cs" />
-    <Compile Include="Models\OverdueDto.cs" />
-    <Compile Include="Models\PaymentDto.cs" />
-    <Compile Include="Models\PaymentLedgerDto.cs" />
-    <Compile Include="Models\PaymentPolicyDto.cs" />
-    <Compile Include="Models\PlatformDto.cs" />
-    <Compile Include="Models\PlatformSubscriptionDto.cs" />
-    <Compile Include="Models\ProfileDto.cs" />
-    <Compile Include="Models\PromotionDto.cs" />
-    <Compile Include="Models\ReportDto.cs" />
-    <Compile Include="Models\RetainerDto.cs" />
-    <Compile Include="Models\RetainerOptionDto.cs" />
-    <Compile Include="Models\SubscriptionDto.cs" />
-    <Compile Include="Models\SyncStatusDto.cs" />
-    <Compile Include="Models\TermsDto.cs" />
-    <Compile Include="Models\TierDto.cs" />
-    <Compile Include="Models\UserDto.cs" />
-    <Compile Include="Models\UserSession.cs" />
+    <Compile Include="Shared\Helpers\App.cs" />
+    <Compile Include="Shared\Helpers\Brand.cs" />
+    <Compile Include="BIDashboard\DashboardInsights.cs" />
+    <Compile Include="Shared\Helpers\F.cs" />
+    <Compile Include="Shared\Helpers\LinkUtil.cs" />
+    <Compile Include="Shared\Helpers\LocalDatabase.cs" />
+    <Compile Include="Shared\Helpers\NativeMethods.cs" />
+    <Compile Include="Shared\Helpers\Painter.cs" />
+    <Compile Include="Shared\Helpers\PhoneFormats.cs" />
+    <Compile Include="Shared\Helpers\PhoneInput.cs" />
+    <Compile Include="SubscriptionAndTerms\PlatformInsights.cs" />
+    <Compile Include="ReportGeneration\ReportPdf.cs" />
+    <Compile Include="Shared\Helpers\TextUtil.cs" />
+    <Compile Include="Shared\Helpers\Theme.cs" />
+    <Compile Include="UserManagement\AgencyDto.cs" />
+    <Compile Include="BranchManagement\BranchDto.cs" />
+    <Compile Include="ContentRequestManagement\ContentRequestDto.cs" />
+    <Compile Include="RetainerAndContractManagement\ContractDto.cs" />
+    <Compile Include="CustomerManagement\CustomerDto.cs" />
+    <Compile Include="CustomerManagement\CustomerOption.cs" />
+    <Compile Include="BIDashboard\DashboardDto.cs" />
+    <Compile Include="ContentDeliverableSubmission\DeliverableDto.cs" />
+    <Compile Include="Shared\ErrorResponse.cs" />
+    <Compile Include="SubscriptionAndTerms\FeaturesDto.cs" />
+    <Compile Include="FeedbackAndInquiryRecording\InteractionDto.cs" />
+    <Compile Include="FeedbackAndInquiryRecording\InteractionKind.cs" />
+    <Compile Include="UserManagement\LoginResponse.cs" />
+    <Compile Include="CustomerManagement\ManagerDto.cs" />
+    <Compile Include="PaymentRecording\NotificationDto.cs" />
+    <Compile Include="PaymentRecording\OverdueDto.cs" />
+    <Compile Include="PaymentRecording\PaymentDto.cs" />
+    <Compile Include="PaymentRecording\PaymentLedgerDto.cs" />
+    <Compile Include="PaymentRecording\PaymentPolicyDto.cs" />
+    <Compile Include="SubscriptionAndTerms\PlatformDto.cs" />
+    <Compile Include="SubscriptionAndTerms\PlatformSubscriptionDto.cs" />
+    <Compile Include="UserManagement\ProfileDto.cs" />
+    <Compile Include="PromotionManagement\PromotionDto.cs" />
+    <Compile Include="ReportGeneration\ReportDto.cs" />
+    <Compile Include="RetainerAndContractManagement\RetainerDto.cs" />
+    <Compile Include="RetainerAndContractManagement\RetainerOptionDto.cs" />
+    <Compile Include="SubscriptionAndTerms\SubscriptionDto.cs" />
+    <Compile Include="Shared\SyncStatusDto.cs" />
+    <Compile Include="SubscriptionAndTerms\TermsDto.cs" />
+    <Compile Include="RetainerAndContractManagement\TierDto.cs" />
+    <Compile Include="UserManagement\UserDto.cs" />
+    <Compile Include="UserManagement\UserSession.cs" />
     <Compile Include="Program.cs" />
     <Compile Include="Properties\AssemblyInfo.cs" />
-    <Compile Include="Services\AccountClient.cs" />
-    <Compile Include="Services\AgencyClient.cs" />
-    <Compile Include="Services\AgreementClient.cs" />
-    <Compile Include="Services\ApiClient.cs" />
-    <Compile Include="Services\AuthClient.cs" />
-    <Compile Include="Services\BranchClient.cs" />
-    <Compile Include="Services\ContentRequestClient.cs" />
-    <Compile Include="Services\CustomerClient.cs" />
-    <Compile Include="Services\DashboardClient.cs" />
-    <Compile Include="Services\FeaturesClient.cs" />
-    <Compile Include="Services\InteractionClient.cs" />
-    <Compile Include="Services\NotificationClient.cs" />
-    <Compile Include="Services\PaymentClient.cs" />
-    <Compile Include="Services\PaymentPolicyClient.cs" />
-    <Compile Include="Services\PlatformClient.cs" />
-    <Compile Include="Services\ProductionClient.cs" />
-    <Compile Include="Services\ProfileClient.cs" />
-    <Compile Include="Services\PromotionClient.cs" />
-    <Compile Include="Services\ReportClient.cs" />
-    <Compile Include="Services\SubscriptionClient.cs" />
-    <Compile Include="Services\SyncClient.cs" />
-    <Compile Include="Services\UserClient.cs" />
-    <Compile Include="UIComponents\AvatarBox.cs">
+    <Compile Include="UserManagement\AccountClient.cs" />
+    <Compile Include="UserManagement\AgencyClient.cs" />
+    <Compile Include="RetainerAndContractManagement\AgreementClient.cs" />
+    <Compile Include="Shared\ApiClient.cs" />
+    <Compile Include="UserManagement\AuthClient.cs" />
+    <Compile Include="BranchManagement\BranchClient.cs" />
+    <Compile Include="ContentRequestManagement\ContentRequestClient.cs" />
+    <Compile Include="CustomerManagement\CustomerClient.cs" />
+    <Compile Include="BIDashboard\DashboardClient.cs" />
+    <Compile Include="SubscriptionAndTerms\FeaturesClient.cs" />
+    <Compile Include="FeedbackAndInquiryRecording\InteractionClient.cs" />
+    <Compile Include="PaymentRecording\NotificationClient.cs" />
+    <Compile Include="PaymentRecording\PaymentClient.cs" />
+    <Compile Include="PaymentRecording\PaymentPolicyClient.cs" />
+    <Compile Include="SubscriptionAndTerms\PlatformClient.cs" />
+    <Compile Include="ContentDeliverableSubmission\ProductionClient.cs" />
+    <Compile Include="UserManagement\ProfileClient.cs" />
+    <Compile Include="PromotionManagement\PromotionClient.cs" />
+    <Compile Include="ReportGeneration\ReportClient.cs" />
+    <Compile Include="SubscriptionAndTerms\SubscriptionClient.cs" />
+    <Compile Include="Shared\SyncClient.cs" />
+    <Compile Include="UserManagement\UserClient.cs" />
+    <Compile Include="Shared\UIComponents\AvatarBox.cs">
       <SubType>Component</SubType>
     </Compile>
-    <Compile Include="UIComponents\CardPanel.cs">
+    <Compile Include="Shared\UIComponents\CardPanel.cs">
       <SubType>Component</SubType>
     </Compile>
-    <Compile Include="UIComponents\ChartCard.cs">
+    <Compile Include="Shared\UIComponents\ChartCard.cs">
       <SubType>Component</SubType>
     </Compile>
-    <Compile Include="UIComponents\DialogBase.cs">
+    <Compile Include="Shared\UIComponents\DialogBase.cs">
       <SubType>Form</SubType>
     </Compile>
-    <Compile Include="UIComponents\FormDialog.cs">
+    <Compile Include="Shared\UIComponents\FormDialog.cs">
       <SubType>Form</SubType>
     </Compile>
-    <Compile Include="UIComponents\FormDialog.Designer.cs">
+    <Compile Include="Shared\UIComponents\FormDialog.Designer.cs">
       <DependentUpon>FormDialog.cs</DependentUpon>
     </Compile>
-    <Compile Include="UIComponents\KpiStrip.cs">
+    <Compile Include="Shared\UIComponents\KpiStrip.cs">
       <SubType>Component</SubType>
     </Compile>
-    <Compile Include="UIComponents\LogoMark.cs">
+    <Compile Include="Shared\UIComponents\LogoMark.cs">
       <SubType>Component</SubType>
     </Compile>
-    <Compile Include="UIComponents\NavButton.cs">
+    <Compile Include="Shared\UIComponents\NavButton.cs">
       <SubType>Component</SubType>
     </Compile>
-    <Compile Include="UIComponents\NotificationBell.cs">
+    <Compile Include="Shared\UIComponents\NotificationBell.cs">
       <SubType>Component</SubType>
     </Compile>
-    <Compile Include="UIComponents\PageHeader.cs">
+    <Compile Include="Shared\UIComponents\PageHeader.cs">
       <SubType>Component</SubType>
     </Compile>
-    <Compile Include="UIComponents\PagerBar.cs">
+    <Compile Include="Shared\UIComponents\PagerBar.cs">
       <SubType>Component</SubType>
     </Compile>
-    <Compile Include="UIComponents\PageTabs.cs">
+    <Compile Include="Shared\UIComponents\PageTabs.cs">
       <SubType>Component</SubType>
     </Compile>
-    <Compile Include="UIComponents\ScreenContracts.cs" />
-    <Compile Include="UIComponents\StatStrip.cs">
+    <Compile Include="Shared\UIComponents\ScreenContracts.cs" />
+    <Compile Include="Shared\UIComponents\StatStrip.cs">
       <SubType>Component</SubType>
     </Compile>
-    <Compile Include="UIComponents\StyledButton.cs">
+    <Compile Include="Shared\UIComponents\StyledButton.cs">
       <SubType>Component</SubType>
     </Compile>
-    <Compile Include="UIComponents\TabStrip.cs">
+    <Compile Include="Shared\UIComponents\TabStrip.cs">
       <SubType>Component</SubType>
     </Compile>
-    <Compile Include="UserControls\AgenciesScreen.cs">
+    <Compile Include="UserManagement\AgenciesScreen.cs">
       <SubType>UserControl</SubType>
     </Compile>
-    <Compile Include="UserControls\AgenciesScreen.Designer.cs">
+    <Compile Include="UserManagement\AgenciesScreen.Designer.cs">
       <DependentUpon>AgenciesScreen.cs</DependentUpon>
     </Compile>
-    <Compile Include="UserControls\AgencySettingsScreen.cs">
+    <Compile Include="Shared\AgencySettingsScreen.cs">
       <SubType>UserControl</SubType>
     </Compile>
-    <Compile Include="UserControls\AgencySettingsScreen.Designer.cs">
+    <Compile Include="Shared\AgencySettingsScreen.Designer.cs">
       <DependentUpon>AgencySettingsScreen.cs</DependentUpon>
     </Compile>
-    <Compile Include="UserControls\ContentRequestsScreen.cs">
+    <Compile Include="ContentRequestManagement\ContentRequestsScreen.cs">
       <SubType>UserControl</SubType>
     </Compile>
-    <Compile Include="UserControls\ContentRequestsScreen.Designer.cs">
+    <Compile Include="ContentRequestManagement\ContentRequestsScreen.Designer.cs">
       <DependentUpon>ContentRequestsScreen.cs</DependentUpon>
     </Compile>
-    <Compile Include="UserControls\CustomersScreen.cs">
+    <Compile Include="CustomerManagement\CustomersScreen.cs">
       <SubType>UserControl</SubType>
     </Compile>
-    <Compile Include="UserControls\CustomersScreen.Designer.cs">
+    <Compile Include="CustomerManagement\CustomersScreen.Designer.cs">
       <DependentUpon>CustomersScreen.cs</DependentUpon>
     </Compile>
-    <Compile Include="UserControls\DashboardScreen.cs">
+    <Compile Include="BIDashboard\DashboardScreen.cs">
       <SubType>UserControl</SubType>
     </Compile>
-    <Compile Include="UserControls\DashboardScreen.Designer.cs">
+    <Compile Include="BIDashboard\DashboardScreen.Designer.cs">
       <DependentUpon>DashboardScreen.cs</DependentUpon>
     </Compile>
-    <Compile Include="UserControls\FeedbackInquiriesScreen.cs">
+    <Compile Include="FeedbackAndInquiryRecording\FeedbackInquiriesScreen.cs">
       <SubType>UserControl</SubType>
     </Compile>
-    <Compile Include="UserControls\FeedbackInquiriesScreen.Designer.cs">
+    <Compile Include="FeedbackAndInquiryRecording\FeedbackInquiriesScreen.Designer.cs">
       <DependentUpon>FeedbackInquiriesScreen.cs</DependentUpon>
     </Compile>
-    <Compile Include="UserControls\INavigatingScreen.cs" />
-    <Compile Include="UserControls\INavigatingWithPreset.cs" />
-    <Compile Include="UserControls\NotificationsScreen.cs">
+    <Compile Include="Shared\INavigatingScreen.cs" />
+    <Compile Include="Shared\INavigatingWithPreset.cs" />
+    <Compile Include="PaymentRecording\NotificationsScreen.cs">
       <SubType>UserControl</SubType>
     </Compile>
-    <Compile Include="UserControls\NotificationsScreen.Designer.cs">
+    <Compile Include="PaymentRecording\NotificationsScreen.Designer.cs">
       <DependentUpon>NotificationsScreen.cs</DependentUpon>
     </Compile>
-    <Compile Include="UserControls\PaymentPolicyScreen.cs">
+    <Compile Include="PaymentRecording\PaymentPolicyScreen.cs">
       <SubType>UserControl</SubType>
     </Compile>
-    <Compile Include="UserControls\PaymentPolicyScreen.Designer.cs">
+    <Compile Include="PaymentRecording\PaymentPolicyScreen.Designer.cs">
       <DependentUpon>PaymentPolicyScreen.cs</DependentUpon>
     </Compile>
-    <Compile Include="UserControls\PaymentsScreen.cs">
+    <Compile Include="PaymentRecording\PaymentsScreen.cs">
       <SubType>UserControl</SubType>
     </Compile>
-    <Compile Include="UserControls\PaymentsScreen.Designer.cs">
+    <Compile Include="PaymentRecording\PaymentsScreen.Designer.cs">
       <DependentUpon>PaymentsScreen.cs</DependentUpon>
     </Compile>
-    <Compile Include="UserControls\PlaceholderScreen.cs">
+    <Compile Include="Shared\PlaceholderScreen.cs">
       <SubType>UserControl</SubType>
     </Compile>
-    <Compile Include="UserControls\PlatformOverviewScreen.cs">
+    <Compile Include="SubscriptionAndTerms\PlatformOverviewScreen.cs">
       <SubType>UserControl</SubType>
     </Compile>
-    <Compile Include="UserControls\PlatformOverviewScreen.Designer.cs">
+    <Compile Include="SubscriptionAndTerms\PlatformOverviewScreen.Designer.cs">
       <DependentUpon>PlatformOverviewScreen.cs</DependentUpon>
     </Compile>
-    <Compile Include="UserControls\PlatformTermsScreen.cs">
+    <Compile Include="SubscriptionAndTerms\PlatformTermsScreen.cs">
       <SubType>UserControl</SubType>
     </Compile>
-    <Compile Include="UserControls\PlatformTermsScreen.Designer.cs">
+    <Compile Include="SubscriptionAndTerms\PlatformTermsScreen.Designer.cs">
       <DependentUpon>PlatformTermsScreen.cs</DependentUpon>
     </Compile>
-    <Compile Include="UserControls\ProductionScreen.cs">
+    <Compile Include="ContentDeliverableSubmission\ProductionScreen.cs">
       <SubType>UserControl</SubType>
     </Compile>
-    <Compile Include="UserControls\ProductionScreen.Designer.cs">
+    <Compile Include="ContentDeliverableSubmission\ProductionScreen.Designer.cs">
       <DependentUpon>ProductionScreen.cs</DependentUpon>
     </Compile>
-    <Compile Include="UserControls\ProfileScreen.cs">
+    <Compile Include="UserManagement\ProfileScreen.cs">
       <SubType>UserControl</SubType>
     </Compile>
-    <Compile Include="UserControls\ProfileScreen.Designer.cs">
+    <Compile Include="UserManagement\ProfileScreen.Designer.cs">
       <DependentUpon>ProfileScreen.cs</DependentUpon>
     </Compile>
-    <Compile Include="UserControls\PromotionsScreen.cs">
+    <Compile Include="PromotionManagement\PromotionsScreen.cs">
       <SubType>UserControl</SubType>
     </Compile>
-    <Compile Include="UserControls\PromotionsScreen.Designer.cs">
+    <Compile Include="PromotionManagement\PromotionsScreen.Designer.cs">
       <DependentUpon>PromotionsScreen.cs</DependentUpon>
     </Compile>
-    <Compile Include="UserControls\RetainersContractsScreen.cs">
+    <Compile Include="RetainerAndContractManagement\RetainersContractsScreen.cs">
       <SubType>UserControl</SubType>
     </Compile>
-    <Compile Include="UserControls\RetainersContractsScreen.Designer.cs">
+    <Compile Include="RetainerAndContractManagement\RetainersContractsScreen.Designer.cs">
       <DependentUpon>RetainersContractsScreen.cs</DependentUpon>
     </Compile>
-    <Compile Include="UserControls\ScreenBase.cs">
+    <Compile Include="Shared\ScreenBase.cs">
       <SubType>UserControl</SubType>
     </Compile>
-    <Compile Include="UserControls\SettingsScreen.cs">
+    <Compile Include="Shared\SettingsScreen.cs">
       <SubType>UserControl</SubType>
     </Compile>
-    <Compile Include="UserControls\SettingsScreen.Designer.cs">
+    <Compile Include="Shared\SettingsScreen.Designer.cs">
       <DependentUpon>SettingsScreen.cs</DependentUpon>
     </Compile>
-    <Compile Include="UserControls\SettingsTabsScreen.cs">
+    <Compile Include="Shared\SettingsTabsScreen.cs">
       <SubType>UserControl</SubType>
     </Compile>
-    <Compile Include="UserControls\SubscriptionPlansScreen.cs">
+    <Compile Include="SubscriptionAndTerms\SubscriptionPlansScreen.cs">
       <SubType>UserControl</SubType>
     </Compile>
-    <Compile Include="UserControls\SubscriptionPlansScreen.Designer.cs">
+    <Compile Include="SubscriptionAndTerms\SubscriptionPlansScreen.Designer.cs">
       <DependentUpon>SubscriptionPlansScreen.cs</DependentUpon>
     </Compile>
-    <Compile Include="UserControls\SubscriptionsScreen.cs">
+    <Compile Include="SubscriptionAndTerms\SubscriptionsScreen.cs">
       <SubType>UserControl</SubType>
     </Compile>
-    <Compile Include="UserControls\SubscriptionsScreen.Designer.cs">
+    <Compile Include="SubscriptionAndTerms\SubscriptionsScreen.Designer.cs">
       <DependentUpon>SubscriptionsScreen.cs</DependentUpon>
     </Compile>
-    <Compile Include="UserControls\SubscriptionTermsScreen.cs">
+    <Compile Include="SubscriptionAndTerms\SubscriptionTermsScreen.cs">
       <SubType>UserControl</SubType>
     </Compile>
-    <Compile Include="UserControls\SubscriptionTermsScreen.Designer.cs">
+    <Compile Include="SubscriptionAndTerms\SubscriptionTermsScreen.Designer.cs">
       <DependentUpon>SubscriptionTermsScreen.cs</DependentUpon>
     </Compile>
-    <Compile Include="UserControls\UsersScreen.cs">
+    <Compile Include="UserManagement\UsersScreen.cs">
       <SubType>UserControl</SubType>
     </Compile>
-    <Compile Include="UserControls\UsersScreen.Designer.cs">
+    <Compile Include="UserManagement\UsersScreen.Designer.cs">
       <DependentUpon>UsersScreen.cs</DependentUpon>
     </Compile>
-    <EmbeddedResource Include="Forms\InteractionDialog.resx">
+    <EmbeddedResource Include="FeedbackAndInquiryRecording\InteractionDialog.resx">
       <DependentUpon>InteractionDialog.cs</DependentUpon>
     </EmbeddedResource>
-    <EmbeddedResource Include="Forms\ShellForm.resx">
+    <EmbeddedResource Include="Shared\ShellForm.resx">
       <DependentUpon>ShellForm.cs</DependentUpon>
     </EmbeddedResource>
     <EmbeddedResource Include="Properties\Resources.resx">
@@ -490,7 +490,7 @@
       <AutoGen>True</AutoGen>
       <DependentUpon>Resources.resx</DependentUpon>
     </Compile>
-    <EmbeddedResource Include="UserControls\FeedbackInquiriesScreen.resx">
+    <EmbeddedResource Include="FeedbackAndInquiryRecording\FeedbackInquiriesScreen.resx">
       <DependentUpon>FeedbackInquiriesScreen.cs</DependentUpon>
     </EmbeddedResource>
     <None Include="packages.config" />
