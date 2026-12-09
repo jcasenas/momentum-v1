@@ -1,0 +1,6 @@
+@MomentumCRM.api_HostAddress = http://localhost:5192
+
+GET {{MomentumCRM.api_HostAddress}}/weatherforecast/
+Accept: application/json
+
+###

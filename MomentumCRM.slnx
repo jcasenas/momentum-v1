@@ -1,0 +1,6 @@
+<Solution>
+  <Project Path="MomentumCRM.api/MomentumCRM.api.csproj" Id="26c776f0-1fff-4b8b-8a88-12ca60eb8efa" />
+  <Project Path="MomentumCRM.domain/MomentumCRM.domain.csproj" Id="f27267d0-cacc-4982-8a54-a87ba419f83f" />
+  <Project Path="MomentumCRM.infrastructure/MomentumCRM.infrastructure.csproj" Id="a64d0bb0-c6ca-44a2-866e-d25b22dd1dbc" />
+  <Project Path="MomentumCRM/MomentumCRM.csproj" Id="99abc43f-9c38-4b18-b15a-8f50294ae6c8" />
+</Solution>

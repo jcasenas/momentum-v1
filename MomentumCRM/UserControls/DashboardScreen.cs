@@ -1,0 +1,295 @@
+﻿using System;
+using System.Collections.Generic;
+using System.ComponentModel;
+using System.Drawing;
+using System.Linq;
+using System.Threading.Tasks;
+using System.Windows.Forms;
+using MomentumCRM.Forms;
+using MomentumCRM.Helpers;
+using MomentumCRM.Models;
+using MomentumCRM.Services;
+using MomentumCRM.UIComponents;
+
+namespace MomentumCRM.UserControls
+{
+    // The Dashboard (Admin and Manager): number cards, content output, platforms, workflow bottlenecks,
+    // revenue against target, expiring contracts and customer health. The Branch in the top bar filters it.
+    public partial class DashboardScreen : ScreenBase, IRefreshable, INavigatingScreen, INavigatingWithPreset
+    {
+        private DashboardClient _client;
+        private bool _featuresKnown;
+        private bool _bi = true;   // the plan includes Business Intelligence (charts and Reports)
+        private readonly Dictionary<ChartCard, ChartInsight> _insights = new Dictionary<ChartCard, ChartInsight>();
+
+        // The Shell listens and opens the menu item with this title
+        public event Action<string> NavigateRequested;
+        // Open a page already filtered: (menu title, preset)
+        public event Action<string, string> NavigatePresetRequested;
+
+        public DashboardScreen()
+        {
+            InitializeComponent();
+
+            // The kind and titles of the charts (the Designer only places them)
+            output.Kind = ChartKind.Line; output.Eyebrow = "Production"; output.Title = "Content Output Volume";
+            lapse.Kind = ChartKind.HBar; lapse.Eyebrow = "Collections"; lapse.Title = "Payment Lapse";
+            pipeline.Kind = ChartKind.HBar; pipeline.Eyebrow = "Operations"; pipeline.Title = "Workflow Bottlenecks";
+            revenue.Kind = ChartKind.Bars; revenue.Eyebrow = "Financial"; revenue.Title = "Monthly Retainer Revenue vs Target";
+            contracts.Kind = ChartKind.Rows; contracts.Eyebrow = "Contracts"; contracts.Title = "Expiring within 30 days";
+            portfolio.Kind = ChartKind.Rows; portfolio.Eyebrow = "Portfolio health"; portfolio.Title = "Customers by status"; portfolio.BarsInRows = true;
+
+            if (IsDesignTime)
+            {
+                ShowDesignPreview();   // sample numbers so the Designer (and a presentation of it) shows a real-looking page
+                return;
+            }
+
+            _client = new DashboardClient(App.Api);
+            lblEyebrow.Text = App.Session.Role == "Admin" ? "ADMIN WORKSPACE" : "MANAGER WORKSPACE";
+
+            cboPeriod.Items.AddRange(new object[] { "Last 4 weeks", "Last 6 weeks", "Last 12 weeks" });
+            cboPeriod.SelectedIndex = 1;
+            cboPeriod.SelectedIndexChanged += async (s, e) => await RunAsync(LoadAsync, "Dashboard");
+
+            // The KPI cards open the page they count. With Business Intelligence, a chart card first explains its data.
+            string[] statTargets = { "Customers", "Content Requests", "Feedback & Inquiries", "Retainers & Contracts" };
+            string[] statPresets = { "Active", null, "Open", "ExpiringSoon" };   // Active customers, Open interactions, Contracts expiring
+            stats.ItemClicked += i => GoTo(statTargets[i], statPresets[i]);
+            Link(output, "Production");
+            Link(lapse, "Payments");
+            Link(pipeline, "Production");
+            Link(revenue, "Payments");
+            Link(contracts, "Retainers & Contracts", "ExpiringSoon");
+            Link(portfolio, "Customers");
+
+            btnReports.Click += (s, e) =>
+            {
+                using (var reports = new ReportsForm())
+                    reports.ShowDialog(FindForm());
+            };
+
+            Load += async (s, e) => await RunAsync(LoadAsync, "Dashboard");
+        }
+
+        private void Link(ChartCard card, string menuTitle, string preset = null)
+        {
+            card.Clickable = true;
+            card.Click += (s, e) =>
+            {
+                ChartInsight insight;
+                if (_bi && _insights.TryGetValue(card, out insight))
+                {
+                    using (var dialog = new ChartDetailDialog(card, insight))
+                    {
+                        if (dialog.ShowDialog(FindForm()) == DialogResult.OK) GoTo(insight.OpenPage, preset);
+                    }
+                }
+                else GoTo(menuTitle, preset);
+            };
+        }
+
+        private void GoTo(string menuTitle, string preset = null)
+        {
+            if (preset != null && NavigatePresetRequested != null) NavigatePresetRequested(menuTitle, preset);
+            else if (NavigateRequested != null) NavigateRequested(menuTitle);
+        }
+
+        // Without Business Intelligence the Dashboard keeps the number cards and the two lists. No charts, no Reports.
+        private void ApplyPlan()
+        {
+            if (_bi) return;
+
+            btnReports.Visible = false;
+            cboPeriod.Visible = false;
+            lblOverviewSub.Text = "Charts and Reports (Business Intelligence) are not part of your plan.";
+
+            foreach (ChartCard card in new[] { output, lapse, pipeline, revenue })
+            {
+                table.Controls.Remove(card);
+                card.Visible = false;
+            }
+
+            table.SetCellPosition(contracts, new TableLayoutPanelCellPosition(0, 0));
+            table.SetCellPosition(portfolio, new TableLayoutPanelCellPosition(3, 0));   // the two cards that stay, side by side on top
+            table.RowStyles[0].Height = 300;
+            table.RowStyles[1].Height = 0;
+            table.RowStyles[2].Height = 0;
+            table.Height = 316;
+        }
+
+        public Task RefreshAsync()
+        {
+            return RunAsync(LoadAsync, "Dashboard");
+        }
+
+        private int Weeks()
+        {
+            return cboPeriod.SelectedIndex == 0 ? 4 : cboPeriod.SelectedIndex == 1 ? 6 : 12;
+        }
+
+        private async Task LoadAsync()
+        {
+            if (!_featuresKnown)
+            {
+                var features = await new FeaturesClient(App.Api).GetAsync();
+                if (!IsAlive) return;
+                _bi = !(features.Success && features.Data != null && !features.Data.BusinessIntelligence);
+                _featuresKnown = true;
+                ApplyPlan();
+            }
+
+            int id = BeginLoad();
+            var result = await _client.GetAsync(Weeks(), App.BranchId);
+            if (!IsLatest(id)) return;
+
+            if (!result.Success || result.Data == null)
+            {
+                ShowError(result.Error, "Dashboard");
+                return;
+            }
+            Show(result.Data);
+            if (_bi) await LoadLapseAsync();
+        }
+
+        // Payment Lapse: how many overdue retainers sit at each stage of the agency's payment policy
+        private async Task LoadLapseAsync()
+        {
+            var result = await new PaymentPolicyClient(App.Api).OverdueAsync(App.BranchId);
+            if (!IsAlive) return;
+
+            List<OverdueDto> list = result.Success && result.Data != null ? result.Data : new List<OverdueDto>();
+            lapse.Labels = new[] { "Within grace", "Reminder stage", "Pause stage", "Terminate stage" };
+            lapse.Values = new[]
+            {
+                (double)list.Count(x => x.Stage != "Reminder" && x.Stage != "Pause" && x.Stage != "Terminate"),
+                list.Count(x => x.Stage == "Reminder"),
+                list.Count(x => x.Stage == "Pause"),
+                list.Count(x => x.Stage == "Terminate")
+            };
+            lapse.Colors = new[] { Hex("#F0A23C"), Theme.Base, Hex("#8E5BD1"), Hex("#E0525E") };
+            ChartInsight insight = DashboardInsights.Lapse(list);
+            lapse.Insight = insight.Short;
+            _insights[lapse] = insight;
+            lapse.Invalidate();
+        }
+
+        // Only used inside Visual Studio's Designer: made-up numbers, never shown to a user and never sent anywhere
+        private void ShowDesignPreview()
+        {
+            stats.SetItems(
+                new[] { "Active Customers", "Pending Approvals", "Open Interactions", "Contracts Expiring" },
+                new[] { "42", "6", "11", "4" },
+                new[] { "+5 this quarter", "2 due within 7 days", "3 need a response", "Within 30 days" },
+                new[] { Theme.Base, Hex("#F0A23C"), Hex("#8E5BD1"), Hex("#E0525E") });
+
+            output.Labels = new[] { "Oct 27", "Nov 3", "Nov 10", "Nov 17", "Nov 24", "Dec 1" };
+            output.Values = new double[] { 6, 9, 7, 12, 10, 14 };
+            output.BigText = "58";
+            output.SubText = "videos in 6 weeks";
+
+            lapse.Labels = new[] { "Within grace", "Reminder stage", "Pause stage", "Terminate stage" };
+            lapse.Values = new double[] { 3, 2, 3, 1 };
+            lapse.Colors = new[] { Hex("#F0A23C"), Theme.Base, Hex("#8E5BD1"), Hex("#E0525E") };
+
+            pipeline.Labels = new[] { "Assigned", "Filmed", "In Editing", "For Approval", "Approved", "Caption Review" };
+            pipeline.Values = new double[] { 8, 6, 9, 4, 3, 2 };
+
+            revenue.Labels = new[] { "Jul", "Aug", "Sep", "Oct", "Nov", "Dec" };
+            revenue.Values = new double[] { 520000, 560000, 610000, 640000, 700000, 480000 };
+            revenue.Target = 650000;
+            revenue.TargetLabel = "Target PHP 650K a month";
+            revenue.BigText = "PHP 3.5M";
+            revenue.SubText = "collected in 6 months";
+
+            contracts.Labels = new[] { "Sample Customer A", "Sample Customer B", "Sample Customer C" };
+            contracts.RightTexts = new[] { "Dec 9 (4 days)", "Dec 18 (13 days)", "Dec 27 (22 days)" };
+            contracts.Values = new double[0];
+            contracts.BigText = "3";
+            contracts.SubText = "contracts";
+
+            portfolio.Labels = new[] { "Active", "Prospect", "Paused", "Churned" };
+            portfolio.Values = new double[] { 42, 9, 4, 3 };
+            portfolio.RightTexts = new[] { "42", "9", "4", "3" };
+            portfolio.Colors = new[] { Theme.GreenText, Theme.Base, Hex("#F0A23C"), Hex("#E0525E") };
+            portfolio.BigText = "58";
+            portfolio.SubText = "customers";
+        }
+
+        private static Color Hex(string hex)
+        {
+            return ColorTranslator.FromHtml(hex);
+        }
+
+        private void Show(DashboardDto d)
+        {
+            stats.SetItems(
+                new[] { "Active Customers", "Pending Approvals", "Open Interactions", "Contracts Expiring" },
+                new[] { d.ActiveCustomers.ToString(), d.PendingApprovals.ToString(), d.OpenInteractions.ToString(), d.ContractsExpiring.ToString() },
+                new[] { "+" + d.NewCustomersThisQuarter + " this quarter", d.PendingDueSoon + " due within 7 days", d.NeedResponse + " need a response", "Within 30 days" },
+                new[] { Theme.Base, Hex("#F0A23C"), Hex("#8E5BD1"), Hex("#E0525E") });
+
+            if (_bi) ShowCharts(d);
+
+            // contracts about to end
+            contracts.Labels = d.ExpiringContracts.Select(c => c.CustomerName).ToArray();
+            contracts.RightTexts = d.ExpiringContracts.Select(c => c.ExpiryDate.ToString("MMM d") + " (" + c.DaysLeft + (c.DaysLeft == 1 ? " day)" : " days)")).ToArray();
+            contracts.Values = new double[0];
+            contracts.BigText = d.ContractsExpiring.ToString();
+            contracts.SubText = d.ContractsExpiring == 1 ? "contract" : "contracts";
+
+            // customers by status
+            portfolio.Labels = d.CustomerStatuses.Select(s => s.Label).ToArray();
+            portfolio.Values = d.CustomerStatuses.Select(s => (double)s.Count).ToArray();
+            portfolio.RightTexts = d.CustomerStatuses.Select(s => s.Count.ToString()).ToArray();
+            portfolio.Colors = new[] { Theme.GreenText, Theme.Base, Hex("#F0A23C"), Hex("#E0525E") };
+            portfolio.BigText = d.CustomerStatuses.Sum(s => s.Count).ToString();
+            portfolio.SubText = "customers";
+
+            if (_bi)
+            {
+                output.Insight = DashboardInsights.Output(d).Short;
+                pipeline.Insight = DashboardInsights.Pipeline(d).Short;
+                revenue.Insight = DashboardInsights.Revenue(d).Short;
+                contracts.Insight = DashboardInsights.Contracts(d).Short;
+                portfolio.Insight = DashboardInsights.Portfolio(d).Short;
+
+                _insights[output] = DashboardInsights.Output(d);
+                _insights[pipeline] = DashboardInsights.Pipeline(d);
+                _insights[revenue] = DashboardInsights.Revenue(d);
+                _insights[contracts] = DashboardInsights.Contracts(d);
+                _insights[portfolio] = DashboardInsights.Portfolio(d);
+            }
+
+            foreach (ChartCard card in new[] { output, pipeline, revenue, contracts, portfolio }) card.Invalidate();
+        }
+
+        private void ShowCharts(DashboardDto d)
+        {
+            // content output per week
+            output.Labels = d.OutputByWeek.Select(w => w.WeekStart.ToString("MMM d")).ToArray();
+            output.Values = d.OutputByWeek.Select(w => (double)w.Count).ToArray();
+            output.BigText = d.OutputTotal.ToString();
+            output.SubText = "videos in " + d.OutputByWeek.Count + " weeks";
+
+            // workflow
+            pipeline.Labels = d.Pipeline.Select(p => TextUtil.Humanize(p.Label)).ToArray();
+            pipeline.Values = d.Pipeline.Select(p => (double)p.Count).ToArray();
+
+            // revenue vs target
+            revenue.Labels = d.Revenue.Select(r => r.Month.ToString("MMM")).ToArray();
+            revenue.Values = d.Revenue.Select(r => (double)r.Amount).ToArray();
+            revenue.Target = (double)d.RevenueTarget;
+            revenue.TargetLabel = "Target PHP " + Compact(d.RevenueTarget) + " a month";
+            revenue.BigText = "PHP " + Compact(d.RevenueTotal);
+            revenue.SubText = "collected in 6 months";
+        }
+
+        private static string Compact(decimal v)
+        {
+            if (v >= 1000000) return (v / 1000000).ToString("0.#") + "M";
+            if (v >= 1000) return (v / 1000).ToString("0.#") + "K";
+            return v.ToString("0");
+        }
+    }
+}
