@@ -1,5 +1,5 @@
 ﻿using System.Threading.Tasks;
-using System.Windows.Forms;
+using MomentumCRM.domain.entities;
 using MomentumCRM.Models;
 using MomentumCRM.Services;
 using MomentumCRM.UIComponents;
@@ -9,14 +9,14 @@ namespace MomentumCRM.Forms
     public partial class ReviewDialog : FormDialog
     {
         private readonly ContentRequestClient _client;
-        private readonly ContentRequestDto _request;
+        private readonly ContentRequest _request;
         private readonly bool _approve;
 
         // Notice: No control declarations here! They are in ReviewDialog.Designer.cs
 
         public ReviewDialog() : this(null, null, false) { } // Designer-only
 
-        public ReviewDialog(ContentRequestClient client, ContentRequestDto request, bool approve)
+        public ReviewDialog(ContentRequestClient client, ContentRequest request, bool approve)
             : base(approve ? "Approve request" : "Reject request")
         {
             InitializeComponent();
@@ -24,22 +24,8 @@ namespace MomentumCRM.Forms
             _request = request;
             _approve = approve;
 
-            AddNote(request.CustomerName);
-
-            // The whole brief in a box that scrolls, so a long brief never stretches the dialog
-            var brief = new TextBox
-            {
-                Text = request.Brief,
-                Multiline = true,
-                ReadOnly = true,
-                ScrollBars = ScrollBars.Vertical,
-                BackColor = System.Drawing.Color.White,
-                Width = 384,
-                Height = 84
-            };
-            AddField("Brief", brief);
-
-            // This was missing: without it there was nowhere to type the reason
+            string brief = request.Brief.Length > 140 ? request.Brief.Substring(0, 140) + "..." : request.Brief;
+            AddNote((request.CustomerName ?? "") + ": " + brief);
             AddField(approve ? "Note (optional)" : "Reason for rejecting (required)", txtNote);
 
             SaveText = approve ? "Approve" : "Reject";

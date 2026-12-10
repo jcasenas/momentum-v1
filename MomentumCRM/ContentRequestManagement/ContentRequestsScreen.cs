@@ -5,6 +5,8 @@ using System.Drawing;
 using System.Linq;
 using System.Threading.Tasks;
 using System.Windows.Forms;
+using MomentumCRM.domain.entities;
+using MomentumCRM.domain.enums;
 using MomentumCRM.Forms;
 using MomentumCRM.Helpers;
 using MomentumCRM.Models;
@@ -24,14 +26,14 @@ namespace MomentumCRM.UserControls
             public int Width;
         }
 
-        private static readonly string[] Statuses = { "Pending", "Approved", "Rejected" };
+        private static readonly ContentRequestStatus[] Statuses = { ContentRequestStatus.Pending, ContentRequestStatus.Approved, ContentRequestStatus.Rejected };
         private static readonly string[] TabNames = { "Pending Approval", "Approved", "Rejected" };
 
         private ContentRequestClient _client;
         private bool _isAdmin;
-        private List<ContentRequestDto> _all = new List<ContentRequestDto>();
-        private List<ContentRequestDto> _shown = new List<ContentRequestDto>();
-        private string _status = "Pending";
+        private List<ContentRequest> _all = new List<ContentRequest>();
+        private List<ContentRequest> _shown = new List<ContentRequest>();
+        private ContentRequestStatus _status = ContentRequestStatus.Pending;
 
         private List<Button> tabButtons;
 
@@ -105,7 +107,7 @@ namespace MomentumCRM.UserControls
             var result = await _client.ListAsync(App.BranchId);
             if (!result.Success) MessageBox.Show(result.Error, "Content Requests");
 
-            _all = result.Data ?? new List<ContentRequestDto>();
+            _all = result.Data ?? new List<ContentRequest>();
             UpdateTabs();
             ApplyFilter();
         }
@@ -113,11 +115,11 @@ namespace MomentumCRM.UserControls
         private void ApplyFilter()
         {
             string term = txtSearch.Text.Trim();
-            List<ContentRequestDto> inTab = _all.Where(x => x.Status == _status).ToList();
+            List<ContentRequest> inTab = _all.Where(x => x.Status == _status).ToList();
 
             _shown = inTab
                 .Where(x => term == ""
-                    || x.CustomerName.IndexOf(term, StringComparison.OrdinalIgnoreCase) >= 0
+                    || (x.CustomerName ?? "").IndexOf(term, StringComparison.OrdinalIgnoreCase) >= 0
                     || x.Brief.IndexOf(term, StringComparison.OrdinalIgnoreCase) >= 0)
                 .ToList();
 
@@ -127,7 +129,7 @@ namespace MomentumCRM.UserControls
 
             string name = TabNames[Array.IndexOf(Statuses, _status)].ToLower();
             lblCardCount.Text = _shown.Count + " of " + inTab.Count + " " + name;
-            lblFooter.Text = _status == "Pending" ? "Showing pending approval requests" : "Showing " + _shown.Count + " " + _status.ToLower() + " requests";
+            lblFooter.Text = _status == ContentRequestStatus.Pending ? "Showing pending approval requests" : "Showing " + _shown.Count + " " + _status.ToString().ToLower() + " requests";
         }
 
         private void BuildColumns()
@@ -140,8 +142,8 @@ namespace MomentumCRM.UserControls
             AddColumn("due", "Due date", 12);
             AddColumn("requestedBy", "Requested by", 15);
 
-            if (_status == "Approved") AddColumn("reviewed", "Approved by", 17);
-            if (_status == "Rejected") AddColumn("reason", "Reason", 22);
+            if (_status == ContentRequestStatus.Approved) AddColumn("reviewed", "Approved by", 17);
+            if (_status == ContentRequestStatus.Rejected) AddColumn("reason", "Reason", 22);
 
             grid.Columns.Add(new DataGridViewTextBoxColumn
             {
@@ -149,7 +151,7 @@ namespace MomentumCRM.UserControls
                 HeaderText = "Actions",
                 SortMode = DataGridViewColumnSortMode.NotSortable,
                 AutoSizeMode = DataGridViewAutoSizeColumnMode.None,
-                Width = _status == "Pending" ? 280 : _status == "Rejected" ? 200 : 110
+                Width = _status == ContentRequestStatus.Pending ? 280 : _status == ContentRequestStatus.Rejected ? 200 : 110
             });
         }
 
@@ -164,14 +166,14 @@ namespace MomentumCRM.UserControls
             });
         }
 
-        private List<RowAction> ActionsFor(ContentRequestDto x)
+        private List<RowAction> ActionsFor(ContentRequest x)
         {
             var list = new List<RowAction>();
             bool mine = x.RequestedById == App.Session.EmployeeId;
 
             list.Add(new RowAction { Label = "View", Kind = ButtonKind.Outline, Width = 60 });
 
-            if (x.Status == "Pending")
+            if (x.Status == ContentRequestStatus.Pending)
             {
                 if (_isAdmin)
                 {
@@ -184,7 +186,7 @@ namespace MomentumCRM.UserControls
                     list.Add(new RowAction { Label = "Cancel", Kind = ButtonKind.Danger, Width = 72 });
                 }
             }
-            else if (x.Status == "Rejected" && (_isAdmin || mine))
+            else if (x.Status == ContentRequestStatus.Rejected && (_isAdmin || mine))
             {
                 list.Add(new RowAction { Label = "Resubmit", Kind = ButtonKind.Outline, Width = 90 });
             }
@@ -225,7 +227,7 @@ namespace MomentumCRM.UserControls
             }
 
             if (e.RowIndex >= _shown.Count) return;
-            ContentRequestDto item = _shown[e.RowIndex];
+            ContentRequest item = _shown[e.RowIndex];
 
             using (var back = new SolidBrush(grid.Rows[e.RowIndex].Selected ? Theme.Frost : Color.White))
                 g.FillRectangle(back, cell);
@@ -249,7 +251,7 @@ namespace MomentumCRM.UserControls
                 var bottom = new Rectangle(cell.X + 16, cell.Y + 32, cell.Width - 22, 18);
                 string oneLine = (item.Brief ?? "").Replace("\r", " ").Replace("\n", " ");
                 Painter.DrawText(g, oneLine, F.M(10.5f), Theme.InkBlue, top, StringAlignment.Near, StringAlignment.Center);
-                string platforms = item.Platforms != null && item.Platforms.Count > 0 ? "  -  " + string.Join(", ", item.Platforms) : "";
+                string platforms = item.Platforms != null && item.Platforms.Count > 0 ? "  -  " + string.Join(", ", item.Platforms.Select(p => p.Platform.ToString())) : "";
                 Painter.DrawText(g, "Submitted " + TextUtil.Ago(item.CreatedAt) + platforms, F.R(8.5f), Theme.StormBlue, bottom, StringAlignment.Near, StringAlignment.Center);
             }
             else if (column == "due")
@@ -317,7 +319,7 @@ namespace MomentumCRM.UserControls
 
             if (IsOverAction(e.ColumnIndex, e.RowIndex, e.X, e.Y, out string label))
             {
-                ContentRequestDto item = _shown[e.RowIndex];
+                ContentRequest item = _shown[e.RowIndex];
                 if (label == "View") ViewItem(item);
                 else if (label == "Approve") await ReviewAsync(item, true);
                 else if (label == "Reject") await ReviewAsync(item, false);
@@ -326,26 +328,26 @@ namespace MomentumCRM.UserControls
             }
         }
 
-        private void ViewItem(ContentRequestDto item)
+        private void ViewItem(ContentRequest item)
         {
             var fields = new List<KeyValuePair<string, string>>
             {
                 new KeyValuePair<string, string>("Request ID", "CR-" + item.ContentRequestId.ToString("0000")),
                 new KeyValuePair<string, string>("Customer", item.CustomerName),
-                new KeyValuePair<string, string>("Status", item.Status),
+                new KeyValuePair<string, string>("Status", item.Status.ToString()),
                 new KeyValuePair<string, string>("Brief", item.Brief),
-                new KeyValuePair<string, string>("Suggested platforms", item.Platforms != null && item.Platforms.Count > 0 ? string.Join(", ", item.Platforms) : null),
+                new KeyValuePair<string, string>("Suggested platforms", item.Platforms != null && item.Platforms.Count > 0 ? string.Join(", ", item.Platforms.Select(p => p.Platform.ToString())) : null),
                 new KeyValuePair<string, string>("Due date", item.DueDate.HasValue ? item.DueDate.Value.ToString("MMM d, yyyy") : null),
                 new KeyValuePair<string, string>("Requested by", item.RequestedByName),
                 new KeyValuePair<string, string>("Submitted", TextUtil.Ago(item.CreatedAt))
             };
 
-            if (item.Status != "Pending")
+            if (item.Status != ContentRequestStatus.Pending)
             {
                 string when = item.ReviewedAt.HasValue
                     ? DateTime.SpecifyKind(item.ReviewedAt.Value, DateTimeKind.Utc).ToLocalTime().ToString("MMM d, yyyy")
                     : null;
-                fields.Add(new KeyValuePair<string, string>(item.Status == "Approved" ? "Approved by" : "Rejected by", item.ReviewedByName));
+                fields.Add(new KeyValuePair<string, string>(item.Status == ContentRequestStatus.Approved ? "Approved by" : "Rejected by", item.ReviewedByName));
                 fields.Add(new KeyValuePair<string, string>("Reviewed on", when));
                 fields.Add(new KeyValuePair<string, string>("Review note", item.ReviewNote));
             }
@@ -354,7 +356,7 @@ namespace MomentumCRM.UserControls
                 dialog.ShowDialog(FindForm());
         }
 
-        private async Task OpenDialogAsync(ContentRequestDto existing)
+        private async Task OpenDialogAsync(ContentRequest existing)
         {
             using (var dialog = new ContentRequestDialog(_client, existing))
             {
@@ -363,7 +365,7 @@ namespace MomentumCRM.UserControls
             }
         }
 
-        private async Task ReviewAsync(ContentRequestDto item, bool approve)
+        private async Task ReviewAsync(ContentRequest item, bool approve)
         {
             using (var dialog = new ReviewDialog(_client, item, approve))
             {
@@ -372,7 +374,7 @@ namespace MomentumCRM.UserControls
             }
         }
 
-        private async Task CancelAsync(ContentRequestDto item)
+        private async Task CancelAsync(ContentRequest item)
         {
             string question = "Cancel the request from " + item.CustomerName + "?";
             if (MessageBox.Show(question, "Cancel request", MessageBoxButtons.YesNo) != DialogResult.Yes)

@@ -3,6 +3,8 @@ using System.Drawing;
 using System.Linq;
 using System.Threading.Tasks;
 using System.Windows.Forms;
+using MomentumCRM.domain.entities;
+using MomentumCRM.domain.enums;
 using MomentumCRM.Models;
 using MomentumCRM.Services;
 using MomentumCRM.UIComponents;
@@ -18,7 +20,7 @@ namespace MomentumCRM.Forms
         private readonly ProductionClient _client;
         private readonly ContentRequestClient _requests;
         private readonly DeliverableDto _existing;
-        private readonly ContentRequestDto _request;
+        private readonly ContentRequest _request;
 
         private readonly ComboBox cboRequest = new ComboBox { DropDownStyle = ComboBoxStyle.DropDownList, Width = 384 };
         private readonly FlowLayoutPanel pnlPlatforms = new FlowLayoutPanel { Width = 384, Height = 56, WrapContents = true };
@@ -27,7 +29,7 @@ namespace MomentumCRM.Forms
         private readonly ComboBox cboEditor = new ComboBox { DropDownStyle = ComboBoxStyle.DropDownList, Width = 384, DisplayMember = "Name", ValueMember = "Id" };
         private readonly ComboBox cboSocial = new ComboBox { DropDownStyle = ComboBoxStyle.DropDownList, Width = 384, DisplayMember = "Name", ValueMember = "Id" };
 
-        public DeliverableDialog(ProductionClient client, ContentRequestClient requests, DeliverableDto existing, ContentRequestDto request)
+        public DeliverableDialog(ProductionClient client, ContentRequestClient requests, DeliverableDto existing, ContentRequest request)
             : base(existing == null ? "Add deliverable" : "Edit deliverable")
         {
             _client = client;
@@ -61,13 +63,13 @@ namespace MomentumCRM.Forms
             }
             else if (request != null)
             {
-                Tick(request.Platforms);      // the brief's suggestion, which can be changed
+                Tick(request.Platforms.Select(p => p.Platform.ToString()));      // the brief's suggestion, which can be changed
             }
 
             cboRequest.SelectedIndexChanged += (s, e) =>
             {
-                var picked = cboRequest.SelectedItem as ContentRequestDto;
-                if (picked != null) Tick(picked.Platforms);
+                var picked = cboRequest.SelectedItem as ContentRequest;
+                if (picked != null) Tick(picked.Platforms.Select(p => p.Platform.ToString()));
             };
         }
 
@@ -108,14 +110,14 @@ namespace MomentumCRM.Forms
             {
                 var requests = await _requests.ListAsync(null);
                 if (!requests.Success) ShowError(requests.Error);
-                cboRequest.Items.AddRange((requests.Data ?? new List<ContentRequestDto>()).Where(r => r.Status == "Approved").ToArray());
+                cboRequest.Items.AddRange((requests.Data ?? new List<ContentRequest>()).Where(r => r.Status == ContentRequestStatus.Approved).ToArray());
                 if (cboRequest.Items.Count > 0) cboRequest.SelectedIndex = 0;
             }
         }
 
         protected override async Task<string> SaveAsync()
         {
-            var picked = cboRequest.SelectedItem as ContentRequestDto;
+            var picked = cboRequest.SelectedItem as ContentRequest;
             var x = new DeliverableDto
             {
                 DeliverableId = _existing != null ? _existing.DeliverableId : 0,

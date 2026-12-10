@@ -241,7 +241,6 @@
     <Compile Include="Shared\Helpers\Theme.cs" />
     <Compile Include="UserManagement\AgencyDto.cs" />
     <Compile Include="BranchManagement\BranchDto.cs" />
-    <Compile Include="ContentRequestManagement\ContentRequestDto.cs" />
     <Compile Include="RetainerAndContractManagement\ContractDto.cs" />
     <Compile Include="CustomerManagement\CustomerDto.cs" />
     <Compile Include="CustomerManagement\CustomerOption.cs" />

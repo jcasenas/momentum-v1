@@ -1,13 +1,14 @@
 ﻿using System;
 using System.Collections.Generic;
-using MomentumCRM.domain.dtos;
+using MomentumCRM.domain.entities;
+using MomentumCRM.domain.enums;
 
 namespace MomentumCRM.domain.rules
 {
     // Validation for content requests. The API runs it before saving.
     public static class ContentRequestRules
     {
-        public static List<string> Validate(ContentRequestDto x, DateTime today)
+        public static List<string> Validate(ContentRequest x, DateTime today)
         {
             var errors = new List<string>();
 
@@ -25,14 +26,17 @@ namespace MomentumCRM.domain.rules
             return errors;
         }
 
-        public static List<string> ValidateReview(ReviewRequest x)
+        // The Admin's answer: status is Approved or Rejected, with a note (required when rejecting)
+        public static List<string> ValidateReview(ContentRequestStatus status, string? note)
         {
             var errors = new List<string>();
 
-            if (!x.Approve && string.IsNullOrWhiteSpace(x.Note))
+            if (status != ContentRequestStatus.Approved && status != ContentRequestStatus.Rejected)
+                errors.Add("Choose approve or reject.");
+            else if (status == ContentRequestStatus.Rejected && string.IsNullOrWhiteSpace(note))
                 errors.Add("Give a reason when rejecting a request.");
 
-            if (x.Note != null && x.Note.Length > 500)
+            if (note != null && note.Length > 500)
                 errors.Add("The note must be 500 characters or less.");
 
             return errors;

@@ -1,5 +1,4 @@
 ﻿using Microsoft.EntityFrameworkCore;
-using MomentumCRM.domain.dtos;
 using MomentumCRM.domain.entities;
 using MomentumCRM.domain.enums;
 using MomentumCRM.infrastructure.data;
@@ -8,7 +7,7 @@ using System.Linq;
 
 namespace MomentumCRM.infrastructure.repositories
 {
-    // Data access for content requests. The rules (who can change or review) live in the API service.
+    // Data access for content requests. The rules (who can change or review) live in the API controller.
     public class ContentRequestRepository
     {
         private readonly TenantCrmDbContext _ctx;
@@ -60,8 +59,8 @@ namespace MomentumCRM.infrastructure.repositories
             return _ctx.Customers.AsNoTracking().FirstOrDefault(c => c.CustomerId == customerId);
         }
 
-        // Only Active customers can have content requests
-        public List<CustomerOptionDto> GetActiveCustomers(int? branchId)
+        // Only Active customers can have content requests. For the dropdown, so only CustomerId and Name are filled.
+        public List<Customer> GetActiveCustomers(int? branchId)
         {
             IQueryable<Customer> query = _ctx.Customers
                 .AsNoTracking()
@@ -70,10 +69,12 @@ namespace MomentumCRM.infrastructure.repositories
             if (branchId != null)
                 query = query.Where(c => c.BranchId == branchId);
 
-            return query
+            var rows = query
                 .OrderBy(c => c.Name)
-                .Select(c => new CustomerOptionDto { Id = c.CustomerId, Name = c.Name })
+                .Select(c => new { c.CustomerId, c.Name })
                 .ToList();
+
+            return rows.Select(c => new Customer { CustomerId = c.CustomerId, Name = c.Name }).ToList();
         }
 
         public int Add(ContentRequest request)

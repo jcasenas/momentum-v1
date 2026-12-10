@@ -400,6 +400,11 @@ namespace MomentumCRM.infrastructure.data
             {
                 entity.HasKey(x => x.ContentRequestId);
 
+                // Display names the API fills in for the screen. Not columns.
+                entity.Ignore(x => x.CustomerName);
+                entity.Ignore(x => x.RequestedByName);
+                entity.Ignore(x => x.ReviewedByName);
+
                 entity.Property(x => x.Brief)
                     .HasMaxLength(1000)
                     .IsRequired();

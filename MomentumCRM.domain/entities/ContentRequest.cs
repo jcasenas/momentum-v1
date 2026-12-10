@@ -5,7 +5,8 @@ using MomentumCRM.domain.enums;
 
 namespace MomentumCRM.domain.entities
 {
-    // A brief from a customer that must be approved before it moves into production
+    // A brief from a customer that must be approved before it moves into production.
+    // The screen works with this class directly (there is no separate DTO).
     public class ContentRequest : SyncEntity
     {
         public int ContentRequestId { get; set; }
@@ -35,5 +36,19 @@ namespace MomentumCRM.domain.entities
         public Employee? ReviewedBy { get; set; }
 
         public List<ContentRequestPlatform> Platforms { get; set; } = new List<ContentRequestPlatform>();   // suggested platforms
+
+        // Names for the screen. The API fills them in; they are not saved in the database (ignored in OnModelCreating).
+        public string? CustomerName { get; set; }
+
+        public string? RequestedByName { get; set; }
+
+        public string? ReviewedByName { get; set; }
+
+        // So a ComboBox shows "Ava Monroe - Summer wellness routine..."
+        public override string ToString()
+        {
+            string brief = (Brief ?? "").Replace("\r", " ").Replace("\n", " ");
+            return CustomerName + " - " + (brief.Length > 60 ? brief.Substring(0, 60) + "..." : brief);
+        }
     }
 }
