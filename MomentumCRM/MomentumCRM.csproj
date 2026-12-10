@@ -81,6 +81,9 @@
     <Reference Include="System.Xml" />
   </ItemGroup>
   <ItemGroup>
+    <Compile Include="ContentDeliverableApproval\DeliverableReviewDialog.cs">
+      <SubType>Form</SubType>
+    </Compile>
     <Compile Include="Form1.cs">
       <SubType>Form</SubType>
     </Compile>
@@ -245,7 +248,6 @@
     <Compile Include="CustomerManagement\CustomerDto.cs" />
     <Compile Include="CustomerManagement\CustomerOption.cs" />
     <Compile Include="BIDashboard\DashboardDto.cs" />
-    <Compile Include="ContentDeliverableSubmission\DeliverableDto.cs" />
     <Compile Include="Shared\ErrorResponse.cs" />
     <Compile Include="SubscriptionAndTerms\FeaturesDto.cs" />
     <Compile Include="FeedbackAndInquiryRecording\InteractionDto.cs" />

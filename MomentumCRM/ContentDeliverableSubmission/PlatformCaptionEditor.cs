@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.Drawing;
 using System.Linq;
 using System.Windows.Forms;
+using MomentumCRM.domain.entities;
 using MomentumCRM.Models;
 
 namespace MomentumCRM.Forms
@@ -28,9 +29,9 @@ namespace MomentumCRM.Forms
         private readonly Dictionary<string, Label> _timeLabels = new Dictionary<string, Label>();
         private readonly Dictionary<string, DateTimePicker> _times = new Dictionary<string, DateTimePicker>();
 
-        public PlatformCaptionEditor(List<DeliverablePlatformDto> platforms)
+        public PlatformCaptionEditor(List<DeliverablePlatform> platforms)
         {
-            _platforms = platforms.Select(p => p.Platform).ToList();
+            _platforms = platforms.Select(p => p.Platform.ToString()).ToList();
 
             FlowDirection = FlowDirection.TopDown;
             WrapContents = false;
@@ -41,10 +42,10 @@ namespace MomentumCRM.Forms
 
             foreach (var p in platforms)
             {
-                _captionLabels[p.Platform] = new Label { Text = "Caption for " + p.Platform, AutoSize = true, Margin = new Padding(0, 8, 0, 2) };
-                _captions[p.Platform] = new TextBox { MaxLength = 1000, Multiline = true, Width = 384, Height = 70 };
-                _timeLabels[p.Platform] = new Label { Text = p.Platform + " posts on", AutoSize = true, Margin = new Padding(0, 8, 0, 2) };
-                _times[p.Platform] = NewPicker();
+                _captionLabels[p.Platform.ToString()] = new Label { Text = "Caption for " + p.Platform, AutoSize = true, Margin = new Padding(0, 8, 0, 2) };
+                _captions[p.Platform.ToString()] = new TextBox { MaxLength = 1000, Multiline = true, Width = 384, Height = 70 };
+                _timeLabels[p.Platform.ToString()] = new Label { Text = p.Platform + " posts on", AutoSize = true, Margin = new Padding(0, 8, 0, 2) };
+                _times[p.Platform.ToString()] = NewPicker();
             }
 
             if (_platforms.Count > 1)
@@ -86,15 +87,15 @@ namespace MomentumCRM.Forms
         }
 
         // When the deliverable already has captions (it was sent back), start from them
-        private void Prefill(List<DeliverablePlatformDto> platforms)
+        private void Prefill(List<DeliverablePlatform> platforms)
         {
             var written = platforms.Where(p => !string.IsNullOrWhiteSpace(p.Caption)).ToList();
             if (written.Count == 0) return;
 
             foreach (var p in platforms)
             {
-                _captions[p.Platform].Text = p.Caption ?? "";
-                if (p.PostAt.HasValue) _times[p.Platform].Value = Clamp(p.PostAt.Value);
+                _captions[p.Platform.ToString()].Text = p.Caption ?? "";
+                if (p.PostAt.HasValue) _times[p.Platform.ToString()].Value = Clamp(p.PostAt.Value);
             }
 
             var first = platforms[0];
@@ -130,20 +131,20 @@ namespace MomentumCRM.Forms
         }
 
         // One entry per platform, with what was typed (the shared caption and time are copied to each)
-        public List<DeliverablePlatformDto> Entries()
+        public List<DeliverablePlatform> Entries()
         {
             bool single = _platforms.Count == 1;
             bool sameCaption = single || chkSameCaption.Checked;
             bool sameTime = single || chkSameTime.Checked;
 
-            var list = new List<DeliverablePlatformDto>();
+            var list = new List<DeliverablePlatform>();
             foreach (string name in _platforms)
             {
                 string caption = sameCaption ? txtSharedCaption.Text : _captions[name].Text;
                 DateTime at = sameTime ? dtpSharedTime.Value : _times[name].Value;
-                list.Add(new DeliverablePlatformDto
+                list.Add(new DeliverablePlatform
                 {
-                    Platform = name,
+                    Platform = (MomentumCRM.domain.enums.Platform)Enum.Parse(typeof(MomentumCRM.domain.enums.Platform), name),
                     Caption = string.IsNullOrWhiteSpace(caption) ? null : caption.Trim(),
                     PostAt = at
                 });

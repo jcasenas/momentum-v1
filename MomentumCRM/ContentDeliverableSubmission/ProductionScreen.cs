@@ -5,6 +5,8 @@ using System.Drawing;
 using System.Linq;
 using System.Threading.Tasks;
 using System.Windows.Forms;
+using MomentumCRM.domain.entities;
+using MomentumCRM.domain.enums;
 using MomentumCRM.Forms;
 using MomentumCRM.Helpers;
 using MomentumCRM.Models;
@@ -25,15 +27,19 @@ namespace MomentumCRM.UserControls
             public int Width;
         }
 
-        private static readonly string[] StatusNames = { "Assigned", "Filmed", "InEditing", "ForApproval", "Approved", "CaptionReview", "Scheduled" };
+        private static readonly DeliverableStatus[] StatusNames =
+        {
+            DeliverableStatus.Assigned, DeliverableStatus.Filmed, DeliverableStatus.InEditing, DeliverableStatus.ForApproval,
+            DeliverableStatus.Approved, DeliverableStatus.CaptionReview, DeliverableStatus.Scheduled
+        };
 
         private ProductionClient _client;
         private PagerBar _pager;
         private string _role;
         private int _me;
         private bool _staff;
-        private List<DeliverableDto> _all = new List<DeliverableDto>();
-        private List<DeliverableDto> _shown = new List<DeliverableDto>();
+        private List<Deliverable> _all = new List<Deliverable>();
+        private List<Deliverable> _shown = new List<Deliverable>();
 
         public ProductionScreen()
         {
@@ -65,7 +71,7 @@ namespace MomentumCRM.UserControls
             NativeMethods.SetCue(txtSearch, "Search by customer, title or brief...");
             cboStatus.Items.Add("All statuses");
             cboStatus.Items.Add("Needs my action");
-            foreach (string name in StatusNames) cboStatus.Items.Add(TextUtil.Humanize(name));
+            foreach (DeliverableStatus name in StatusNames) cboStatus.Items.Add(TextUtil.Humanize(name.ToString()));
             cboStatus.SelectedIndex = 0;
 
             btnAdd.Click += async (s, e) => await OpenAssignDialogAsync(null);
@@ -83,7 +89,7 @@ namespace MomentumCRM.UserControls
 
         // ---------- the buttons ----------
         // The buttons a row gets depend on its step and on who is looking, left to right
-        private List<RowAction> ActionsFor(DeliverableDto x)
+        private List<RowAction> ActionsFor(Deliverable x)
         {
             var list = new List<RowAction>();
             string link = BestLink(x);
@@ -92,38 +98,38 @@ namespace MomentumCRM.UserControls
 
             if (_staff)
             {
-                if (x.VideographerId == _me && x.Status == "Assigned")
+                if (x.VideographerId == _me && x.Status == DeliverableStatus.Assigned)
                     list.Add(new RowAction { Id = "SubmitFootage", Label = "Submit footage", Kind = ButtonKind.Primary, Width = 120 });
-                if (x.EditorId == _me && x.Status == "Filmed")
+                if (x.EditorId == _me && x.Status == DeliverableStatus.Filmed)
                     list.Add(new RowAction { Id = "StartEditing", Label = "Start editing", Kind = ButtonKind.Primary, Width = 110 });
-                if (x.EditorId == _me && x.Status == "InEditing")
+                if (x.EditorId == _me && x.Status == DeliverableStatus.InEditing)
                     list.Add(new RowAction { Id = "SubmitEdit", Label = "Submit edit", Kind = ButtonKind.Primary, Width = 100 });
-                if (x.SocialMediaManagerId == _me && x.Status == "Approved")
+                if (x.SocialMediaManagerId == _me && x.Status == DeliverableStatus.Approved)
                     list.Add(new RowAction { Id = "SubmitCaption", Label = "Write caption", Kind = ButtonKind.Primary, Width = 112 });
                 return list;
             }
 
-            if (x.Status == "ForApproval" || x.Status == "CaptionReview")
+            if (x.Status == DeliverableStatus.ForApproval || x.Status == DeliverableStatus.CaptionReview)
             {
-                bool video = x.Status == "ForApproval";
+                bool video = x.Status == DeliverableStatus.ForApproval;
                 list.Add(new RowAction { Id = video ? "ApproveVideo" : "ApproveCaption", Label = "Approve", Kind = ButtonKind.Primary, Width = 84 });
                 list.Add(new RowAction { Id = video ? "RejectVideo" : "RejectCaption", Label = "Reject", Kind = ButtonKind.Outline, Width = 72 });
             }
-            if (x.Status != "Scheduled")
+            if (x.Status != DeliverableStatus.Scheduled)
                 list.Add(new RowAction { Id = "Edit", Label = "Edit", Kind = ButtonKind.Outline, Width = 56 });
-            if (x.Status == "Assigned")
+            if (x.Status == DeliverableStatus.Assigned)
                 list.Add(new RowAction { Id = "Delete", Label = "Delete", Kind = ButtonKind.Danger, Width = 70 });
             return list;
         }
 
         // The edited video once there is one, otherwise the raw footage
-        private static string BestLink(DeliverableDto x)
+        private static string BestLink(Deliverable x)
         {
             return !string.IsNullOrEmpty(x.EditedVideoLink) ? x.EditedVideoLink : x.RawFootageLink;
         }
 
         // The deliverable is waiting for this person
-        private bool NeedsMe(DeliverableDto x)
+        private bool NeedsMe(Deliverable x)
         {
             return ActionsFor(x).Any(a => a.Kind == ButtonKind.Primary);
         }
@@ -167,7 +173,7 @@ namespace MomentumCRM.UserControls
         }
 
         // "  -  posts Dec 12, 9:00 AM" when every platform goes out at the same time, otherwise "  -  posts Dec 12 to Dec 14"
-        private static string PostText(DeliverableDto item)
+        private static string PostText(Deliverable item)
         {
             var times = item.Platforms.Where(p => p.PostAt.HasValue).Select(p => p.PostAt.Value).ToList();
             if (times.Count == 0) return "";
@@ -191,7 +197,7 @@ namespace MomentumCRM.UserControls
             Graphics g = e.Graphics;
             Painter.Prepare(g);
             Rectangle cell = e.CellBounds;
-            DeliverableDto item = _shown[e.RowIndex];
+            Deliverable item = _shown[e.RowIndex];
 
             using (var back = new SolidBrush(grid.Rows[e.RowIndex].Selected ? Theme.Frost : Color.White))
                 g.FillRectangle(back, cell);
@@ -216,7 +222,7 @@ namespace MomentumCRM.UserControls
                 string first = !string.IsNullOrEmpty(item.Title) ? item.Title : Shorten(item.Brief, 60);
                 Painter.DrawText(g, first, F.M(10.5f), Theme.InkBlue, top, StringAlignment.Near, StringAlignment.Center);
 
-                bool sentBack = !string.IsNullOrEmpty(item.ReviewNote) && (item.Status == "InEditing" || item.Status == "Approved");
+                bool sentBack = !string.IsNullOrEmpty(item.ReviewNote) && (item.Status == DeliverableStatus.InEditing || item.Status == DeliverableStatus.Approved);
                 if (sentBack)
                 {
                     Painter.DrawText(g, "Sent back: " + Shorten(item.ReviewNote, 70), F.R(8.5f), Theme.RedText, bottom, StringAlignment.Near, StringAlignment.Center);
@@ -224,8 +230,8 @@ namespace MomentumCRM.UserControls
                 else
                 {
                     string second = item.PlatformNames();
-                    if (item.Status == "CaptionReview" && !string.IsNullOrEmpty(item.Caption)) second += "  -  " + Shorten(item.Caption, 50);
-                    if (item.Status == "Scheduled") second += PostText(item);
+                    if (item.Status == DeliverableStatus.CaptionReview && !string.IsNullOrEmpty(item.Caption)) second += "  -  " + Shorten(item.Caption, 50);
+                    if (item.Status == DeliverableStatus.Scheduled) second += PostText(item);
                     Painter.DrawText(g, second, F.R(8.5f), Theme.StormBlue, bottom, StringAlignment.Near, StringAlignment.Center);
                 }
             }
@@ -239,13 +245,13 @@ namespace MomentumCRM.UserControls
                 // Staff: the step they can do next
                 RowAction step = ActionsFor(item).FirstOrDefault(a => a.Kind == ButtonKind.Primary);
                 if (step != null) Painter.DrawText(g, step.Label, F.M(10.5f), Theme.Base, text, StringAlignment.Near, StringAlignment.Center);
-                else Painter.DrawText(g, item.Status == "Scheduled" ? "Done" : "Waiting", F.R(10.5f), Theme.StormBlue, text, StringAlignment.Near, StringAlignment.Center);
+                else Painter.DrawText(g, item.Status == DeliverableStatus.Scheduled ? "Done" : "Waiting", F.R(10.5f), Theme.StormBlue, text, StringAlignment.Near, StringAlignment.Center);
             }
             else if (column == "status")
             {
                 Color back, fore;
-                Painter.DeliverableStatusColors(item.Status, out back, out fore);
-                Painter.DrawBadge(g, cell, TextUtil.Humanize(item.Status), back, fore);
+                Painter.DeliverableStatusColors(item.Status.ToString(), out back, out fore);
+                Painter.DrawBadge(g, cell, TextUtil.Humanize(item.Status.ToString()), back, fore);
             }
             else if (column == "due")
             {
@@ -272,16 +278,22 @@ namespace MomentumCRM.UserControls
             await RunActionAsync(_shown[e.RowIndex], action.Id);
         }
 
-        private async Task RunActionAsync(DeliverableDto item, string id)
+        private async Task RunActionAsync(Deliverable item, string id)
         {
             switch (id)
             {
                 case "SubmitFootage":
                 case "SubmitEdit":
                 case "SubmitCaption":
+                    using (var dialog = new DeliverableActionDialog(_client, item, id))
+                    {
+                        if (dialog.ShowDialog(FindForm()) == DialogResult.OK) await LoadAsync();
+                    }
+                    break;
+
                 case "RejectVideo":
                 case "RejectCaption":
-                    using (var dialog = new DeliverableActionDialog(_client, item, id))
+                    using (var dialog = new DeliverableReviewDialog(_client, item, id))
                     {
                         if (dialog.ShowDialog(FindForm()) == DialogResult.OK) await LoadAsync();
                     }
@@ -290,7 +302,7 @@ namespace MomentumCRM.UserControls
                 case "StartEditing":
                 case "ApproveVideo":
                 case "ApproveCaption":
-                    var result = await _client.ActAsync(item.DeliverableId, id, null, null, null, null);
+                    var result = await _client.ActAsync(item.DeliverableId, id, null, null);
                     if (!IsAlive) return;
                     if (!result.Success) ShowError(result.Error, "Production");
                     await LoadAsync();
@@ -328,7 +340,7 @@ namespace MomentumCRM.UserControls
                 return;
             }
 
-            _all = result.Data ?? new List<DeliverableDto>();
+            _all = result.Data ?? new List<Deliverable>();
             ApplyFilter();
         }
 
@@ -348,7 +360,7 @@ namespace MomentumCRM.UserControls
 
             string term = txtSearch.Text.Trim();
             bool needsMe = cboStatus.SelectedIndex == 1;
-            string status = cboStatus.SelectedIndex > 1 ? StatusNames[cboStatus.SelectedIndex - 2] : null;
+            DeliverableStatus? status = cboStatus.SelectedIndex > 1 ? (DeliverableStatus?)StatusNames[cboStatus.SelectedIndex - 2] : null;
 
             var filtered = _all
                 .Where(x => term == ""
@@ -370,7 +382,7 @@ namespace MomentumCRM.UserControls
         }
 
         // ---------- add and edit ----------
-        private async Task OpenAssignDialogAsync(DeliverableDto existing)
+        private async Task OpenAssignDialogAsync(Deliverable existing)
         {
             using (var dialog = new DeliverableDialog(_client, new ContentRequestClient(App.Api), existing, null))
             {

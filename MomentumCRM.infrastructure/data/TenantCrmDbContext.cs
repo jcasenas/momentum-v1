@@ -444,6 +444,16 @@ namespace MomentumCRM.infrastructure.data
             {
                 entity.HasKey(x => x.DeliverableId);
 
+                // Names and summaries the API fills in for the screen. Not columns.
+                entity.Ignore(x => x.CustomerName);
+                entity.Ignore(x => x.Brief);
+                entity.Ignore(x => x.DueDate);
+                entity.Ignore(x => x.VideographerName);
+                entity.Ignore(x => x.EditorName);
+                entity.Ignore(x => x.SocialMediaManagerName);
+                entity.Ignore(x => x.Caption);
+                entity.Ignore(x => x.ScheduledDate);
+
                 entity.Property(x => x.Status).HasConversion<string>().HasMaxLength(20);
                 entity.Property(x => x.Title).HasMaxLength(150);
                 entity.Property(x => x.RawFootageLink).HasMaxLength(500);

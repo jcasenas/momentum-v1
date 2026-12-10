@@ -1,4 +1,5 @@
-﻿using System.Collections.Generic;
+﻿using System;
+using System.Collections.Generic;
 using System.Drawing;
 using System.Linq;
 using System.Threading.Tasks;
@@ -19,17 +20,17 @@ namespace MomentumCRM.Forms
 
         private readonly ProductionClient _client;
         private readonly ContentRequestClient _requests;
-        private readonly DeliverableDto _existing;
+        private readonly Deliverable _existing;
         private readonly ContentRequest _request;
 
         private readonly ComboBox cboRequest = new ComboBox { DropDownStyle = ComboBoxStyle.DropDownList, Width = 384 };
         private readonly FlowLayoutPanel pnlPlatforms = new FlowLayoutPanel { Width = 384, Height = 56, WrapContents = true };
         private readonly TextBox txtTitle = new TextBox { MaxLength = 150, Width = 384 };
-        private readonly ComboBox cboVideographer = new ComboBox { DropDownStyle = ComboBoxStyle.DropDownList, Width = 384, DisplayMember = "Name", ValueMember = "Id" };
-        private readonly ComboBox cboEditor = new ComboBox { DropDownStyle = ComboBoxStyle.DropDownList, Width = 384, DisplayMember = "Name", ValueMember = "Id" };
-        private readonly ComboBox cboSocial = new ComboBox { DropDownStyle = ComboBoxStyle.DropDownList, Width = 384, DisplayMember = "Name", ValueMember = "Id" };
+        private readonly ComboBox cboVideographer = new ComboBox { DropDownStyle = ComboBoxStyle.DropDownList, Width = 384, DisplayMember = "FullName", ValueMember = "EmployeeId" };
+        private readonly ComboBox cboEditor = new ComboBox { DropDownStyle = ComboBoxStyle.DropDownList, Width = 384, DisplayMember = "FullName", ValueMember = "EmployeeId" };
+        private readonly ComboBox cboSocial = new ComboBox { DropDownStyle = ComboBoxStyle.DropDownList, Width = 384, DisplayMember = "FullName", ValueMember = "EmployeeId" };
 
-        public DeliverableDialog(ProductionClient client, ContentRequestClient requests, DeliverableDto existing, ContentRequest request)
+        public DeliverableDialog(ProductionClient client, ContentRequestClient requests, Deliverable existing, ContentRequest request)
             : base(existing == null ? "Add deliverable" : "Edit deliverable")
         {
             _client = client;
@@ -58,7 +59,7 @@ namespace MomentumCRM.Forms
 
             if (existing != null)
             {
-                Tick(existing.Platforms.Select(p => p.Platform));
+                Tick(existing.Platforms.Select(p => p.Platform.ToString()));
                 txtTitle.Text = existing.Title ?? "";
             }
             else if (request != null)
@@ -80,12 +81,12 @@ namespace MomentumCRM.Forms
                 box.Checked = wanted.Contains((string)box.Tag);
         }
 
-        private List<DeliverablePlatformDto> TickedPlatforms()
+        private List<DeliverablePlatform> TickedPlatforms()
         {
             // keep the captions already written for platforms that stay ticked
             return pnlPlatforms.Controls.OfType<CheckBox>()
                 .Where(b => b.Checked)
-                .Select(b => new DeliverablePlatformDto { Platform = (string)b.Tag })
+                .Select(b => new DeliverablePlatform { Platform = (MomentumCRM.domain.enums.Platform)Enum.Parse(typeof(MomentumCRM.domain.enums.Platform), (string)b.Tag) })
                 .ToList();
         }
 
@@ -93,11 +94,11 @@ namespace MomentumCRM.Forms
         {
             var staff = await _client.StaffAsync();
             if (!staff.Success) ShowError(staff.Error);
-            List<StaffOption> all = staff.Data ?? new List<StaffOption>();
+            List<Employee> all = staff.Data ?? new List<Employee>();
 
-            cboVideographer.DataSource = all.Where(s => s.StaffType == "Videographer").ToList();
-            cboEditor.DataSource = all.Where(s => s.StaffType == "Editor").ToList();
-            cboSocial.DataSource = all.Where(s => s.StaffType == "SocialMediaManager").ToList();
+            cboVideographer.DataSource = all.Where(s => s.StaffType == StaffType.Videographer).ToList();
+            cboEditor.DataSource = all.Where(s => s.StaffType == StaffType.Editor).ToList();
+            cboSocial.DataSource = all.Where(s => s.StaffType == StaffType.SocialMediaManager).ToList();
 
             if (_existing != null)
             {
@@ -118,7 +119,7 @@ namespace MomentumCRM.Forms
         protected override async Task<string> SaveAsync()
         {
             var picked = cboRequest.SelectedItem as ContentRequest;
-            var x = new DeliverableDto
+            var x = new Deliverable
             {
                 DeliverableId = _existing != null ? _existing.DeliverableId : 0,
                 ContentRequestId = _existing != null ? _existing.ContentRequestId : _request != null ? _request.ContentRequestId : picked != null ? picked.ContentRequestId : 0,

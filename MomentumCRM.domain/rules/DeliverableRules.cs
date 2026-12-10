@@ -1,7 +1,7 @@
 ﻿using System;
 using System.Collections.Generic;
 using System.Linq;
-using MomentumCRM.domain.dtos;
+using MomentumCRM.domain.entities;
 using MomentumCRM.domain.enums;
 
 namespace MomentumCRM.domain.rules
@@ -9,13 +9,13 @@ namespace MomentumCRM.domain.rules
     // Validation for deliverables and the steps staff take. The API runs it before saving.
     public static class DeliverableRules
     {
-        public static List<string> ValidateAssignment(DeliverableDto x, bool creating)
+        public static List<string> ValidateAssignment(Deliverable x, bool creating)
         {
             var errors = new List<string>();
 
             if (creating && x.ContentRequestId <= 0) errors.Add("Select an approved request.");
 
-            var platforms = (x.Platforms ?? new List<DeliverablePlatformDto>()).Select(p => p.Platform).ToList();
+            var platforms = (x.Platforms ?? new List<DeliverablePlatform>()).Select(p => p.Platform).ToList();
             if (platforms.Count == 0) errors.Add("Select at least one platform.");
             else if (platforms.Any(p => !Enum.IsDefined(typeof(Platform), p))) errors.Add("Select a valid platform.");
             else if (platforms.Distinct().Count() != platforms.Count) errors.Add("Each platform can only be picked once.");
@@ -28,21 +28,26 @@ namespace MomentumCRM.domain.rules
             return errors;
         }
 
-        public static List<string> ValidateAction(DeliverableActionRequest r, DateTime today)
+        // The step comes from the URL. The details come in a Deliverable:
+        // SubmitFootage uses RawFootageLink, SubmitEdit uses EditedVideoLink, SubmitCaption uses Platforms (caption and PostAt), and a rejection uses ReviewNote.
+        public static List<string> ValidateAction(DeliverableAction step, Deliverable r, DateTime today)
         {
             var errors = new List<string>();
 
-            if (!Enum.IsDefined(typeof(DeliverableAction), r.Action))
+            if (!Enum.IsDefined(typeof(DeliverableAction), step))
             {
                 errors.Add("Unknown action.");
                 return errors;
             }
 
-            switch (r.Action)
+            switch (step)
             {
                 case DeliverableAction.SubmitFootage:
+                    if (!IsWebLink(r.RawFootageLink)) errors.Add("Enter a link that starts with http:// or https://.");
+                    break;
+
                 case DeliverableAction.SubmitEdit:
-                    if (!IsWebLink(r.Link)) errors.Add("Enter a link that starts with http:// or https://.");
+                    if (!IsWebLink(r.EditedVideoLink)) errors.Add("Enter a link that starts with http:// or https://.");
                     break;
 
                 case DeliverableAction.SubmitCaption:
@@ -63,8 +68,8 @@ namespace MomentumCRM.domain.rules
 
                 case DeliverableAction.RejectVideo:
                 case DeliverableAction.RejectCaption:
-                    if (string.IsNullOrWhiteSpace(r.Note)) errors.Add("Say what needs to change.");
-                    else if (r.Note.Trim().Length > 500) errors.Add("The note must be 500 characters or less.");
+                    if (string.IsNullOrWhiteSpace(r.ReviewNote)) errors.Add("Say what needs to change.");
+                    else if (r.ReviewNote.Trim().Length > 500) errors.Add("The note must be 500 characters or less.");
                     break;
             }
 
