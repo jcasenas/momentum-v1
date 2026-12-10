@@ -6,16 +6,17 @@ using MomentumCRM.infrastructure.data;
 
 namespace MomentumCRM.api.services
 {
-    // The lapse policy for one tenant: finds late payments, raises notices for the Admin, and carries out the
-    // Admin's decisions (pause work, end the contract). Nothing is paused or ended without the Admin approving it.
+    // The lapse engine for one tenant: finds late payments, raises notices for the Admin, and settles notices when a
+    // payment comes in. It is used by the daily background job and by the Payments and Notifications controllers.
+    // Nothing is paused or ended here without the Admin approving it (the Notifications controller does that).
     // The session is only needed for the Admin's actions; the daily check runs without one.
     public class LapseService
     {
         private readonly TenantCrmDbContext _ctx;
         private readonly UserSession? _session;
 
-        // The overdue-payment notices. Void-request notices (VoidRequested, VoidApproved, VoidRejected) belong to PaymentService.
-        private static readonly NotificationType[] LapseTypes = { NotificationType.PaymentReminder, NotificationType.PausePending, NotificationType.TerminatePending };
+        // The overdue-payment notices. Void-request notices (VoidRequested, VoidApproved, VoidRejected) belong to the Payments controller.
+        public static readonly NotificationType[] LapseTypes = { NotificationType.PaymentReminder, NotificationType.PausePending, NotificationType.TerminatePending };
 
         public LapseService(TenantCrmDbContext ctx, UserSession? session = null)
         {
@@ -37,6 +38,14 @@ namespace MomentumCRM.api.services
             return "None";
         }
 
+        // What a retainer should pay each month: the tier fee minus the promotion, if it has one
+        public static decimal Expected(Retainer r)
+        {
+            decimal fee = r.Tier?.MonthlyFee ?? 0;
+            decimal percent = r.Promotion?.PercentOff ?? 0;
+            return Math.Round(fee * (1 - percent / 100m), 2);
+        }
+
         // =============== finding late payments ===============
         // Active retainers, plus the ones paused because of lateness (they still owe, and can resume by paying)
         private IQueryable<Retainer> Eligible()
@@ -54,7 +63,7 @@ namespace MomentumCRM.api.services
                                                         && n.Status == NotificationStatus.Approved))));
         }
 
-        private List<OverdueCalculator.Item> FindOverdue(int? branchId, int? retainerId)
+        public List<OverdueCalculator.Item> FindOverdue(int? branchId, int? retainerId)
         {
             IQueryable<Retainer> q = Eligible();
             if (branchId != null) q = q.Where(r => r.Customer!.BranchId == branchId);
@@ -72,32 +81,6 @@ namespace MomentumCRM.api.services
                 .ToHashSet();
 
             return OverdueCalculator.Find(q.ToList(), paid, today);
-        }
-
-        public List<OverdueDto> Overdue(int? branchId)
-        {
-            PaymentPolicy policy = GetPolicy();
-            return FindOverdue(branchId, null)
-                .Select(i => new OverdueDto
-                {
-                    CustomerId = i.Retainer.CustomerId,
-                    CustomerName = i.Retainer.Customer?.Name ?? "",
-                    RetainerId = i.Retainer.RetainerId,
-                    ForMonth = i.ForMonth,
-                    Amount = Expected(i.Retainer),
-                    DaysOverdue = i.DaysOverdue,
-                    Stage = StageOf(i.DaysOverdue, policy),
-                    IsLapsePaused = i.Retainer.Status == RetainerStatus.Paused
-                })
-                .OrderByDescending(o => o.DaysOverdue)
-                .ToList();
-        }
-
-        private static decimal Expected(Retainer r)
-        {
-            decimal fee = r.Tier?.MonthlyFee ?? 0;
-            decimal percent = r.Promotion?.PercentOff ?? 0;
-            return Math.Round(fee * (1 - percent / 100m), 2);
         }
 
         // =============== the daily check ===============
@@ -217,135 +200,8 @@ namespace MomentumCRM.api.services
             _ctx.SaveChanges();
         }
 
-        // =============== the Admin's notices ===============
-        // The notices meant for the person asking: a Manager sees the ones addressed to them, the Admin the rest
-        private IQueryable<Notification> Mine(IQueryable<Notification> q)
-        {
-            if (_session != null && _session.Role == Role.Manager)
-            {
-                int me = _session.EmployeeId;
-                return q.Where(n => n.RecipientId == me);
-            }
-            return q.Where(n => n.RecipientId == null);
-        }
-
-        public List<NotificationDto> List(bool openOnly, int? branchId)
-        {
-            IQueryable<Notification> q = Mine(_ctx.Notifications.AsNoTracking().Include(n => n.Customer).Include(n => n.ResolvedBy));
-            if (openOnly) q = q.Where(n => n.Status == NotificationStatus.Open);
-            if (branchId != null && !(_session != null && _session.Role == Role.Manager))
-                q = q.Where(n => n.Customer != null && n.Customer.BranchId == branchId);
-
-            return q.OrderByDescending(n => n.CreatedAt).ThenByDescending(n => n.NotificationId).Take(300).ToList()
-                .Select(n => new NotificationDto
-                {
-                    NotificationId = n.NotificationId,
-                    Type = n.Type,
-                    Status = n.Status,
-                    CustomerId = n.CustomerId,
-                    CustomerName = n.Customer?.Name ?? "",
-                    RetainerId = n.RetainerId,
-                    PaymentId = n.PaymentId,
-                    ForMonth = n.ForMonth,
-                    DaysOverdue = n.DaysOverdue,
-                    Message = n.Message,
-                    IsRead = n.IsRead,
-                    CreatedAt = n.CreatedAt,
-                    ResolvedByName = n.ResolvedBy?.FullName,
-                    ResolvedAt = n.ResolvedAt
-                })
-                .ToList();
-        }
-
-        public int UnreadCount()
-        {
-            return Mine(_ctx.Notifications).Count(n => n.Status == NotificationStatus.Open && !n.IsRead);
-        }
-
-        public void MarkAllRead()
-        {
-            foreach (var n in Mine(_ctx.Notifications).Where(n => !n.IsRead).ToList())
-            {
-                n.IsRead = true;
-                Touch(n);
-            }
-            _ctx.SaveChanges();
-        }
-
-        // false = not found. Problems go to errors.
-        public bool Dismiss(int id, List<string> errors)
-        {
-            var n = Mine(_ctx.Notifications).FirstOrDefault(x => x.NotificationId == id);
-            if (n == null) return false;
-            if (n.Status != NotificationStatus.Open) { errors.Add("This notice was already handled."); return true; }
-            if (n.Type == NotificationType.VoidRequested) { errors.Add("Approve or reject this void request instead."); return true; }
-
-            Close(n, NotificationStatus.Dismissed);
-            _ctx.SaveChanges();
-            return true;
-        }
-
-        public bool Approve(int id, List<string> errors)
-        {
-            var n = Mine(_ctx.Notifications).FirstOrDefault(x => x.NotificationId == id);
-            if (n == null) return false;
-
-            if (n.Status != NotificationStatus.Open) { errors.Add("This notice was already handled."); return true; }
-            if (!LapseTypes.Contains(n.Type) || n.Type == NotificationType.PaymentReminder) { errors.Add("This notice can only be dismissed."); return true; }
-
-            // The payment may have come in since the notice was raised
-            var item = FindOverdue(null, n.RetainerId).FirstOrDefault();
-            if (item == null || item.ForMonth != n.ForMonth)
-            {
-                Close(n, NotificationStatus.Resolved);
-                _ctx.SaveChanges();
-                errors.Add("That payment has been received since this notice was raised. Nothing was changed.");
-                return true;
-            }
-
-            var retainer = _ctx.Retainers.First(r => r.RetainerId == n.RetainerId);
-            var customer = _ctx.Customers.First(c => c.CustomerId == n.CustomerId);
-
-            if (n.Type == NotificationType.PausePending)
-            {
-                if (retainer.Status != RetainerStatus.Active) { errors.Add("The retainer is not Active."); return true; }
-
-                retainer.Status = RetainerStatus.Paused;
-                Touch(retainer);
-                if (customer.Status == CustomerStatus.Active)
-                {
-                    customer.Status = CustomerStatus.Paused;
-                    Touch(customer);
-                }
-            }
-            else
-            {
-                // End the agreement: contract Terminated, retainers Cancelled, customer Churned. Payments owed stay on record.
-                foreach (var c in _ctx.Contracts.Where(c => c.CustomerId == customer.CustomerId && c.Status == ContractStatus.Active).ToList())
-                {
-                    c.Status = ContractStatus.Terminated;
-                    Touch(c);
-                }
-                foreach (var r in _ctx.Retainers.Where(r => r.CustomerId == customer.CustomerId && r.Status != RetainerStatus.Cancelled).ToList())
-                {
-                    r.Status = RetainerStatus.Cancelled;
-                    Touch(r);
-                }
-                customer.Status = CustomerStatus.Churned;
-                Touch(customer);
-
-                // pause notices for the same customer have nothing left to decide
-                foreach (var other in _ctx.Notifications.Where(x => x.CustomerId == customer.CustomerId && x.Status == NotificationStatus.Open && x.NotificationId != n.NotificationId && LapseTypes.Contains(x.Type)).ToList())
-                    Close(other, NotificationStatus.Resolved);
-            }
-
-            Close(n, NotificationStatus.Approved);
-            _ctx.SaveChanges();
-            return true;
-        }
-
         // =============== helpers ===============
-        private void Close(Notification n, NotificationStatus status)
+        public void Close(Notification n, NotificationStatus status)
         {
             n.Status = status;
             n.IsRead = true;
@@ -354,7 +210,7 @@ namespace MomentumCRM.api.services
             Touch(n);
         }
 
-        private static void Touch(SyncEntity e)
+        public static void Touch(SyncEntity e)
         {
             e.UpdatedAt = DateTime.UtcNow;
             e.IsSynced = false;

@@ -1,13 +1,13 @@
 ﻿using System;
 using System.Collections.Generic;
-using MomentumCRM.domain.dtos;
+using MomentumCRM.domain.entities;
 
 namespace MomentumCRM.domain.rules
 {
     // Validation for recording a payment. The API runs it before saving.
     public static class PaymentRules
     {
-        public static List<string> Validate(PaymentDto x, DateTime today)
+        public static List<string> Validate(Payment x, DateTime today)
         {
             var errors = new List<string>();
 
@@ -22,9 +22,9 @@ namespace MomentumCRM.domain.rules
             else if (new DateTime(x.ForMonth.Year, x.ForMonth.Month, 1) > new DateTime(today.Year, today.Month, 1))
                 errors.Add("You can't record a payment for a future month.");
 
-            if (x.PaidDate == null)
+            if (x.PaidDate.Year < 2000)
                 errors.Add("Enter the date it was paid.");
-            else if (x.PaidDate.Value.Date > today.Date)
+            else if (x.PaidDate.Date > today.Date)
                 errors.Add("The paid date can't be in the future.");
 
             return errors;

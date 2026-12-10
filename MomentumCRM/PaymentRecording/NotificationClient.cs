@@ -1,5 +1,6 @@
 using System.Collections.Generic;
 using System.Threading.Tasks;
+using MomentumCRM.domain.entities;
 using MomentumCRM.Models;
 
 namespace MomentumCRM.Services
@@ -14,10 +15,10 @@ namespace MomentumCRM.Services
             _api = api;
         }
 
-        public Task<ApiResponse<List<NotificationDto>>> ListAsync(bool openOnly, int? branchId)
+        public Task<ApiResponse<List<Notification>>> ListAsync(bool openOnly, int? branchId)
         {
-            return _api.GetAsync<List<NotificationDto>>("api/notifications?openOnly=" + (openOnly ? "true" : "false")
-                                                       + (branchId.HasValue ? "&branchId=" + branchId.Value : ""));
+            return _api.GetAsync<List<Notification>>("api/notifications?openOnly=" + (openOnly ? "true" : "false")
+                                                    + (branchId.HasValue ? "&branchId=" + branchId.Value : ""));
         }
 
         public Task<ApiResponse<int>> UnreadCountAsync()

@@ -1,12 +1,14 @@
 ﻿using System;
 using System.Collections.Generic;
+using MomentumCRM.domain.entities;
 
 namespace MomentumCRM.domain.dtos
 {
-    // The whole Payments page: the three numbers on top and every ledger row
+    // The whole Payments page: the three numbers on top and every ledger row.
+    // Kept as a small result class because the totals are computed, not stored.
     public class PaymentLedgerDto
     {
-        public List<PaymentDto> Payments { get; set; } = new List<PaymentDto>();
+        public List<Payment> Payments { get; set; } = new List<Payment>();
 
         public decimal CollectedThisMonth { get; set; }
 

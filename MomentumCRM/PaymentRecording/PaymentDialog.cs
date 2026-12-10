@@ -2,6 +2,7 @@
 using System.Collections.Generic;
 using System.Linq;
 using System.Threading.Tasks;
+using MomentumCRM.domain.entities;
 using MomentumCRM.Models;
 using MomentumCRM.Services;
 using MomentumCRM.UIComponents;
@@ -11,12 +12,12 @@ namespace MomentumCRM.Forms
     public partial class PaymentDialog : FormDialog
     {
         private readonly PaymentClient _client;
-        private readonly PaymentDto _prefill;
+        private readonly Payment _prefill;
         private bool _loading;
 
         public PaymentDialog() : this(null, null) { } // Designer-only
 
-        public PaymentDialog(PaymentClient client, PaymentDto prefill) : base("Record payment")
+        public PaymentDialog(PaymentClient client, Payment prefill) : base("Record payment")
         {
             InitializeComponent();
             _client = client;
@@ -32,8 +33,8 @@ namespace MomentumCRM.Forms
 
         private void CboRetainer_SelectedIndexChanged(object sender, EventArgs e)
         {
-            var option = cboRetainer.SelectedItem as RetainerOptionDto;
-            if (!_loading && option != null) SetAmount(option.ExpectedAmount);
+            var option = cboRetainer.SelectedItem as Payment;
+            if (!_loading && option != null) SetAmount(option.Amount);
         }
 
         private void SetAmount(decimal amount)
@@ -47,17 +48,17 @@ namespace MomentumCRM.Forms
 
             var options = await _client.RetainerOptionsAsync();
             if (!options.Success) ShowError(options.Error);
-            var list = options.Data ?? new List<RetainerOptionDto>();
+            var list = options.Data ?? new List<Payment>();
             cboRetainer.DataSource = list;
 
             if (_prefill != null)
             {
-                cboRetainer.SelectedItem = list.FirstOrDefault(o => o.Id == _prefill.RetainerId);
+                cboRetainer.SelectedItem = list.FirstOrDefault(o => o.RetainerId == _prefill.RetainerId);
                 SetAmount(_prefill.Amount);
             }
             else if (list.Count > 0)
             {
-                SetAmount(list[0].ExpectedAmount);
+                SetAmount(list[0].Amount);
             }
 
             _loading = false;
@@ -65,11 +66,11 @@ namespace MomentumCRM.Forms
 
         protected override async Task<string> SaveAsync()
         {
-            var option = cboRetainer.SelectedItem as RetainerOptionDto;
+            var option = cboRetainer.SelectedItem as Payment;
 
-            var x = new PaymentDto
+            var x = new Payment
             {
-                RetainerId = option != null ? option.Id : 0,
+                RetainerId = option != null ? option.RetainerId : 0,
                 ForMonth = new DateTime(dtpMonth.Value.Year, dtpMonth.Value.Month, 1),
                 Amount = numAmount.Value,
                 PaidDate = dtpPaid.Value.Date

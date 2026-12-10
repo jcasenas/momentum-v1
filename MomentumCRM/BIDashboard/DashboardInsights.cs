@@ -1,6 +1,7 @@
 ﻿using System;
 using System.Collections.Generic;
 using System.Linq;
+using MomentumCRM.domain.entities;
 using MomentumCRM.Models;
 
 namespace MomentumCRM.Helpers
@@ -264,9 +265,9 @@ namespace MomentumCRM.Helpers
         }
 
         // Overdue payments by stage of the agency's payment policy (Settings > Payment Policy)
-        public static ChartInsight Lapse(List<OverdueDto> overdue)
+        public static ChartInsight Lapse(List<Payment> overdue)
         {
-            var list = overdue ?? new List<OverdueDto>();
+            var list = overdue ?? new List<Payment>();
             var x = new ChartInsight { Title = "Payment Lapse", OpenPage = "Payments", ValueHeader = "Value", TableTitle = "Overdue payments, oldest first", FilterColumns = new[] { "Stage", "Retainer" } };
             x.TableColumns = new List<string> { "Customer", "Unpaid month", "Amount (PHP)", "Days late", "Stage", "Retainer" };
             x.TableRows = list.OrderByDescending(i => i.DaysOverdue).Select(i => new List<string>
@@ -299,11 +300,11 @@ namespace MomentumCRM.Helpers
             }
 
             // The ones the Admin has to decide on, oldest first
-            foreach (OverdueDto i in list.Where(i => i.Stage == "Terminate" || i.Stage == "Pause").OrderByDescending(i => i.DaysOverdue).Take(6))
+            foreach (Payment i in list.Where(i => i.Stage == "Terminate" || i.Stage == "Pause").OrderByDescending(i => i.DaysOverdue).Take(6))
                 x.Rows.Add(new[] { i.CustomerName + " (" + (i.Stage == "Terminate" ? "terminate" : "pause") + ")", Days(i.DaysOverdue) + " late" });
 
             int decide = pause + terminate;
-            OverdueDto oldest = list.OrderByDescending(i => i.DaysOverdue).First();
+            Payment oldest = list.OrderByDescending(i => i.DaysOverdue).First();
             x.Short = list.Count + (list.Count == 1 ? " retainer is" : " retainers are") + " overdue, " + Php(unpaid) + " unpaid"
                       + (decide > 0 ? "; " + decide + " need a decision." : ".");
             x.Detail.Add(list.Count + (list.Count == 1 ? " retainer has" : " retainers have") + " an unpaid month, " + Php(unpaid) + " in total. The longest is "

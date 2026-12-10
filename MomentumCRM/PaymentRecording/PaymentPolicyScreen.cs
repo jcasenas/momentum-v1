@@ -2,6 +2,7 @@ using System;
 using System.Drawing;
 using System.Threading.Tasks;
 using System.Windows.Forms;
+using MomentumCRM.domain.entities;
 using MomentumCRM.Helpers;
 using MomentumCRM.Models;
 using MomentumCRM.Services;
@@ -73,7 +74,7 @@ namespace MomentumCRM.UserControls
 
         private async Task SaveAsync()
         {
-            var dto = new PaymentPolicyDto
+            var dto = new PaymentPolicy
             {
                 ReminderAfterDays = (int)numReminder.Value,
                 PauseAfterDays = (int)numPause.Value,

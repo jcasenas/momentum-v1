@@ -1,5 +1,6 @@
 ﻿using System.Collections.Generic;
 using System.Threading.Tasks;
+using MomentumCRM.domain.entities;
 using MomentumCRM.Models;
 
 namespace MomentumCRM.Services
@@ -14,19 +15,19 @@ namespace MomentumCRM.Services
         }
 
         // branchId null = all branches (the API holds Managers to their own branch anyway)
-        public Task<ApiResponse<PaymentLedgerDto>> LedgerAsync(int? branchId)
+        public Task<ApiResponse<List<Payment>>> LedgerAsync(int? branchId)
         {
             string url = "api/payments";
             if (branchId.HasValue) url += "?branchId=" + branchId.Value;
-            return _api.GetAsync<PaymentLedgerDto>(url);
+            return _api.GetAsync<List<Payment>>(url);
         }
 
-        public Task<ApiResponse<List<RetainerOptionDto>>> RetainerOptionsAsync()
+        public Task<ApiResponse<List<Payment>>> RetainerOptionsAsync()
         {
-            return _api.GetAsync<List<RetainerOptionDto>>("api/payments/retainers");
+            return _api.GetAsync<List<Payment>>("api/payments/retainers");
         }
 
-        public Task<ApiResponse<int>> RecordAsync(PaymentDto x)
+        public Task<ApiResponse<int>> RecordAsync(Payment x)
         {
             return _api.PostAsync<int>("api/payments", x);
         }
@@ -34,13 +35,13 @@ namespace MomentumCRM.Services
         // Admin: voids the payment now. The reason is required.
         public Task<ApiResponse<object>> VoidAsync(int id, string reason)
         {
-            return _api.PutAsync("api/payments/" + id + "/void", new VoidReasonDto { Reason = reason });
+            return _api.PutAsync("api/payments/" + id + "/void", new Payment { VoidReason = reason });
         }
 
         // Manager: asks the Admin to void it. Nothing changes until the Admin approves.
         public Task<ApiResponse<object>> RequestVoidAsync(int id, string reason)
         {
-            return _api.PutAsync("api/payments/" + id + "/void-request", new VoidReasonDto { Reason = reason });
+            return _api.PutAsync("api/payments/" + id + "/void-request", new Payment { VoidReason = reason });
         }
 
         // Admin: approve or reject a Manager's request
@@ -51,7 +52,7 @@ namespace MomentumCRM.Services
 
         public Task<ApiResponse<object>> RejectVoidAsync(int id, string reason)
         {
-            return _api.PutAsync("api/payments/" + id + "/void-request/reject", new VoidReasonDto { Reason = reason });
+            return _api.PutAsync("api/payments/" + id + "/void-request/reject", new Payment { VoidReason = reason });
         }
     }
 }

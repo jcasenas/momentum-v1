@@ -1,11 +1,11 @@
 using System.Collections.Generic;
-using MomentumCRM.domain.dtos;
+using MomentumCRM.domain.entities;
 
 namespace MomentumCRM.domain.rules
 {
     public static class PaymentPolicyRules
     {
-        public static List<string> Validate(PaymentPolicyDto x)
+        public static List<string> Validate(PaymentPolicy x)
         {
             var errors = new List<string>();
 

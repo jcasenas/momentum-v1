@@ -47,5 +47,10 @@ namespace MomentumCRM.domain.entities
         public Employee? Recipient { get; set; }
 
         public Payment? Payment { get; set; }
+
+        // ---- for the screen only: filled in by the API, never saved (EF ignores them) ----
+        public string? CustomerName { get; set; }
+
+        public string? ResolvedByName { get; set; }
     }
 }

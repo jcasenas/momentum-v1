@@ -4,6 +4,8 @@ using System.Drawing;
 using System.Linq;
 using System.Threading.Tasks;
 using System.Windows.Forms;
+using MomentumCRM.domain.entities;
+using MomentumCRM.domain.enums;
 using MomentumCRM.Forms;
 using MomentumCRM.Helpers;
 using MomentumCRM.Models;
@@ -23,8 +25,8 @@ namespace MomentumCRM.UserControls
 
         private NotificationClient _client;
         private PagerBar _pager;
-        private List<NotificationDto> _all = new List<NotificationDto>();
-        private List<NotificationDto> _shown = new List<NotificationDto>();
+        private List<Notification> _all = new List<Notification>();
+        private List<Notification> _shown = new List<Notification>();
 
         public NotificationsScreen()
         {
@@ -71,7 +73,7 @@ namespace MomentumCRM.UserControls
             if (!IsLatest(id)) return;
 
             if (!result.Success) { ShowError(result.Error, "Notifications"); return; }
-            _all = result.Data ?? new List<NotificationDto>();
+            _all = result.Data ?? new List<Notification>();
             ApplyFilter();
 
             // Opening the page counts as reading it. What is still waiting stays in the list.
@@ -98,16 +100,16 @@ namespace MomentumCRM.UserControls
             if (_shown.Count > 0) grid.Rows.Add(_shown.Count);
             grid.ClearSelection();
 
-            int open = _all.Count(x => x.Status == "Open");
+            int open = _all.Count(x => x.Status == NotificationStatus.Open);
             lblCardCount.Text = _all.Count + (_all.Count == 1 ? " notice" : " notices") + "  -  " + open + " waiting for you";
             lblFooter.Text = _pager.Summary("records");
         }
 
         // ---------- painting ----------
-        private static string TypeText(NotificationDto x)
+        private static string TypeText(Notification x)
         {
-            return x.Type == "TerminatePending" ? "End contract" : x.Type == "PausePending" ? "Pause work"
-                 : x.Type == "VoidRequested" ? "Void request" : x.Type == "VoidApproved" ? "Void approved" : x.Type == "VoidRejected" ? "Void rejected" : "Reminder";
+            return x.Type == NotificationType.TerminatePending ? "End contract" : x.Type == NotificationType.PausePending ? "Pause work"
+                 : x.Type == NotificationType.VoidRequested ? "Void request" : x.Type == NotificationType.VoidApproved ? "Void approved" : x.Type == NotificationType.VoidRejected ? "Void rejected" : "Reminder";
         }
 
         private void Grid_CellPainting(object sender, DataGridViewCellPaintingEventArgs e)
@@ -120,7 +122,7 @@ namespace MomentumCRM.UserControls
             Painter.Prepare(g);
             Rectangle b = e.CellBounds;
             string column = grid.Columns[e.ColumnIndex].Name;
-            NotificationDto x = _shown[e.RowIndex];
+            Notification x = _shown[e.RowIndex];
 
             using (var pen = new Pen(Theme.Frost))
                 g.DrawLine(pen, b.Left, b.Bottom - 1, b.Right, b.Bottom - 1);
@@ -129,10 +131,10 @@ namespace MomentumCRM.UserControls
 
             if (column == "type")
             {
-                if (x.Type == "TerminatePending") Painter.DrawBadge(g, b, TypeText(x), Theme.RedTint, Theme.RedText);
-                else if (x.Type == "PausePending" || x.Type == "VoidRequested") Painter.DrawBadge(g, b, TypeText(x), Theme.AmberTint, Theme.AmberText);
-                else if (x.Type == "VoidApproved") Painter.DrawBadge(g, b, TypeText(x), Theme.GreenTint, Theme.GreenText);
-                else if (x.Type == "VoidRejected") Painter.DrawBadge(g, b, TypeText(x), Theme.RedTint, Theme.RedText);
+                if (x.Type == NotificationType.TerminatePending) Painter.DrawBadge(g, b, TypeText(x), Theme.RedTint, Theme.RedText);
+                else if (x.Type == NotificationType.PausePending || x.Type == NotificationType.VoidRequested) Painter.DrawBadge(g, b, TypeText(x), Theme.AmberTint, Theme.AmberText);
+                else if (x.Type == NotificationType.VoidApproved) Painter.DrawBadge(g, b, TypeText(x), Theme.GreenTint, Theme.GreenText);
+                else if (x.Type == NotificationType.VoidRejected) Painter.DrawBadge(g, b, TypeText(x), Theme.RedTint, Theme.RedText);
                 else Painter.DrawBadge(g, b, TypeText(x), Theme.BlueTint, Theme.Base);
             }
             else if (column == "customer")
@@ -151,37 +153,37 @@ namespace MomentumCRM.UserControls
             }
             else if (column == "actions")
             {
-                if (x.Status == "Open")
+                if (x.Status == NotificationStatus.Open)
                 {
                     Rectangle approve, dismiss;
                     ActionRects(b.Width, b.Height, x, out approve, out dismiss);
                     if (!approve.IsEmpty)
                     {
                         approve.Offset(b.X, b.Y);
-                        Painter.DrawButton(g, approve, x.Type == "TerminatePending" ? "End it" : x.Type == "VoidRequested" ? "Approve" : "Pause", x.Type == "TerminatePending" ? ButtonKind.Danger : ButtonKind.Primary, false, true, F.B(9f));
+                        Painter.DrawButton(g, approve, x.Type == NotificationType.TerminatePending ? "End it" : x.Type == NotificationType.VoidRequested ? "Approve" : "Pause", x.Type == NotificationType.TerminatePending ? ButtonKind.Danger : ButtonKind.Primary, false, true, F.B(9f));
                     }
                     dismiss.Offset(b.X, b.Y);
-                    string dismissText = x.Type == "VoidRequested" ? "Reject"
-                                       : (x.Type == "PaymentReminder" || x.Type == "VoidApproved" || x.Type == "VoidRejected") ? "Noted" : "Dismiss";
+                    string dismissText = x.Type == NotificationType.VoidRequested ? "Reject"
+                                       : (x.Type == NotificationType.PaymentReminder || x.Type == NotificationType.VoidApproved || x.Type == NotificationType.VoidRejected) ? "Noted" : "Dismiss";
                     Painter.DrawButton(g, dismiss, dismissText, ButtonKind.Outline, false, true, F.B(9f));
                 }
                 else
                 {
-                    string label = x.Status == "Approved" ? "Approved"
-                                 : x.Status == "Dismissed" ? (x.Type == "VoidRequested" ? "Rejected" : "Dismissed") : "Settled";
-                    Color back = x.Status == "Approved" ? Theme.GreenTint : Theme.Frost;
-                    Color fore = x.Status == "Approved" ? Theme.GreenText : Theme.StormBlue;
+                    string label = x.Status == NotificationStatus.Approved ? "Approved"
+                                 : x.Status == NotificationStatus.Dismissed ? (x.Type == NotificationType.VoidRequested ? "Rejected" : "Dismissed") : "Settled";
+                    Color back = x.Status == NotificationStatus.Approved ? Theme.GreenTint : Theme.Frost;
+                    Color fore = x.Status == NotificationStatus.Approved ? Theme.GreenText : Theme.StormBlue;
                     Painter.DrawBadge(g, b, label, back, fore);
                 }
             }
         }
 
         // The buttons sit at the right of an Open row. A reminder only has "Noted".
-        private static void ActionRects(int cellWidth, int cellHeight, NotificationDto x, out Rectangle approve, out Rectangle dismiss)
+        private static void ActionRects(int cellWidth, int cellHeight, Notification x, out Rectangle approve, out Rectangle dismiss)
         {
             int top = (cellHeight - 30) / 2;
             dismiss = new Rectangle(cellWidth - 16 - 84, top, 84, 30);
-            bool decides = x.Type == "PausePending" || x.Type == "TerminatePending" || x.Type == "VoidRequested";
+            bool decides = x.Type == NotificationType.PausePending || x.Type == NotificationType.TerminatePending || x.Type == NotificationType.VoidRequested;
             approve = decides ? new Rectangle(dismiss.X - 8 - 78, top, 78, 30) : Rectangle.Empty;
         }
 
@@ -189,8 +191,8 @@ namespace MomentumCRM.UserControls
         private string HitTest(int col, int row, int x, int y)
         {
             if (col < 0 || row < 0 || row >= _shown.Count || grid.Columns[col].Name != "actions") return null;
-            NotificationDto n = _shown[row];
-            if (n.Status != "Open") return null;
+            Notification n = _shown[row];
+            if (n.Status != NotificationStatus.Open) return null;
 
             var cell = grid.GetCellDisplayRectangle(col, row, false);
             Rectangle approve, dismiss;
@@ -206,17 +208,17 @@ namespace MomentumCRM.UserControls
             string hit = HitTest(e.ColumnIndex, e.RowIndex, e.X, e.Y);
             if (hit == null) return;
 
-            NotificationDto n = _shown[e.RowIndex];
+            Notification n = _shown[e.RowIndex];
             if (hit == "approve") await RunAsync(() => ApproveAsync(n), "Notifications");
             else await RunAsync(() => DismissAsync(n), "Notifications");
         }
 
-        private async Task ApproveAsync(NotificationDto n)
+        private async Task ApproveAsync(Notification n)
         {
-            if (n.Type == "VoidRequested") { await ApproveVoidAsync(n); return; }
+            if (n.Type == NotificationType.VoidRequested) { await ApproveVoidAsync(n); return; }
 
             string message;
-            if (n.Type == "TerminatePending")
+            if (n.Type == NotificationType.TerminatePending)
                 message = "End the agreement with " + n.CustomerName + "?\n\nTheir contract becomes Terminated, their retainers Cancelled and the customer Churned. "
                         + "What they owe stays on record. This is hard to undo.";
             else
@@ -234,7 +236,7 @@ namespace MomentumCRM.UserControls
         }
 
         // The Admin approves a Manager's request: the payment is voided with the Manager's reason
-        private async Task ApproveVoidAsync(NotificationDto n)
+        private async Task ApproveVoidAsync(Notification n)
         {
             if (!n.PaymentId.HasValue) return;
             string question = n.Message + "\n\nApprove and void this payment? You will be recorded as the one who voided it.";
@@ -249,7 +251,7 @@ namespace MomentumCRM.UserControls
         }
 
         // The Admin rejects it, and says why. The Manager is told.
-        private async Task RejectVoidAsync(NotificationDto n)
+        private async Task RejectVoidAsync(Notification n)
         {
             if (!n.PaymentId.HasValue) return;
 
@@ -267,9 +269,9 @@ namespace MomentumCRM.UserControls
             await LoadAsync();
         }
 
-        private async Task DismissAsync(NotificationDto n)
+        private async Task DismissAsync(Notification n)
         {
-            if (n.Type == "VoidRequested") { await RejectVoidAsync(n); return; }
+            if (n.Type == NotificationType.VoidRequested) { await RejectVoidAsync(n); return; }
 
             var result = await _client.DismissAsync(n.NotificationId);
             if (!IsAlive) return;

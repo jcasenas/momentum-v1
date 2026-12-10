@@ -5,6 +5,7 @@ using System.Drawing;
 using System.Linq;
 using System.Threading.Tasks;
 using System.Windows.Forms;
+using MomentumCRM.domain.entities;
 using MomentumCRM.Forms;
 using MomentumCRM.Helpers;
 using MomentumCRM.Models;
@@ -158,7 +159,7 @@ namespace MomentumCRM.UserControls
             var result = await new PaymentPolicyClient(App.Api).OverdueAsync(App.BranchId);
             if (!IsAlive) return;
 
-            List<OverdueDto> list = result.Success && result.Data != null ? result.Data : new List<OverdueDto>();
+            List<Payment> list = result.Success && result.Data != null ? result.Data : new List<Payment>();
             lapse.Labels = new[] { "Within grace", "Reminder stage", "Pause stage", "Terminate stage" };
             lapse.Values = new[]
             {

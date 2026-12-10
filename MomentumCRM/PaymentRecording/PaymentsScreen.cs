@@ -5,6 +5,8 @@ using System.Drawing;
 using System.Linq;
 using System.Threading.Tasks;
 using System.Windows.Forms;
+using MomentumCRM.domain.entities;
+using MomentumCRM.domain.enums;
 using MomentumCRM.Forms;
 using MomentumCRM.Helpers;
 using MomentumCRM.Models;
@@ -25,10 +27,10 @@ namespace MomentumCRM.UserControls
 
         private PaymentClient _client;
         private PaymentPolicyClient _policyClient;
-        private readonly Dictionary<string, OverdueDto> _late = new Dictionary<string, OverdueDto>();
+        private readonly Dictionary<string, Payment> _late = new Dictionary<string, Payment>();
         private PagerBar _pager;
-        private List<PaymentDto> _allPayments = new List<PaymentDto>();
-        private List<PaymentDto> _shown = new List<PaymentDto>();
+        private List<Payment> _allPayments = new List<Payment>();
+        private List<Payment> _shown = new List<Payment>();
 
         public PaymentsScreen()
         {
@@ -61,7 +63,6 @@ namespace MomentumCRM.UserControls
 
         private async Task LoadAllAsync()
         {
-            // Use LedgerAsync, which returns a PaymentLedgerDto
             int id = BeginLoad();
             var result = await _client.LedgerAsync(App.BranchId);
             if (!IsLatest(id)) return;
@@ -72,8 +73,7 @@ namespace MomentumCRM.UserControls
                 return;
             }
 
-            // Extract the list of payments from the ledger
-            _allPayments = result.Data?.Payments ?? new List<PaymentDto>();
+            _allPayments = result.Data ?? new List<Payment>();
 
             // Late payments (the lapse policy): the oldest unpaid month of each retainer. Months before this one
             // have no row in the ledger yet, so they are added here as Pending rows.
@@ -83,15 +83,15 @@ namespace MomentumCRM.UserControls
             _late.Clear();
             if (late.Success && late.Data != null)
             {
-                foreach (OverdueDto o in late.Data)
+                foreach (Payment o in late.Data)
                 {
                     _late[LateKey(o.RetainerId, o.ForMonth)] = o;
-                    if (!_allPayments.Any(p => p.RetainerId == o.RetainerId && p.ForMonth == o.ForMonth && p.Status != "Voided"))
-                        _allPayments.Add(new PaymentDto { PaymentId = 0, RetainerId = o.RetainerId, CustomerId = o.CustomerId, CustomerName = o.CustomerName, ForMonth = o.ForMonth, Amount = o.Amount, Status = "Pending" });
+                    if (!_allPayments.Any(p => p.RetainerId == o.RetainerId && p.ForMonth == o.ForMonth && p.Status != PaymentStatus.Voided))
+                        _allPayments.Add(new Payment { PaymentId = 0, RetainerId = o.RetainerId, CustomerId = o.CustomerId, CustomerName = o.CustomerName, ForMonth = o.ForMonth, Amount = o.Amount, Status = PaymentStatus.Pending });
                 }
                 _allPayments = _allPayments
                     .OrderByDescending(p => p.ForMonth)
-                    .ThenBy(p => p.Status == "Pending" ? 0 : 1)
+                    .ThenBy(p => p.Status == PaymentStatus.Pending ? 0 : 1)
                     .ThenByDescending(p => p.PaidDate)
                     .ToList();
             }
@@ -111,7 +111,7 @@ namespace MomentumCRM.UserControls
                 .Where(x => status == null
                          || (status == "Overdue" ? LateFor(x) != null
                            : status == "Void requested" ? x.VoidRequested
-                           : (x.Status ?? "Pending") == status))
+                           : x.Status.ToString() == status))
                 .ToList();
             _shown = _pager.Slice(filtered);
 
@@ -130,7 +130,7 @@ namespace MomentumCRM.UserControls
 
             e.PaintBackground(e.CellBounds, true);
             string column = grid.Columns[e.ColumnIndex].Name;
-            PaymentDto item = _shown[e.RowIndex];
+            Payment item = _shown[e.RowIndex];
 
             string text = "";
 
@@ -141,11 +141,11 @@ namespace MomentumCRM.UserControls
             else if (column == "amount")
                 text = "PHP " + item.Amount.ToString("N2");
             else if (column == "date")
-                text = item.PaidDate.HasValue ? item.PaidDate.Value.ToString("MMM d, yyyy") : "—";
+                text = item.PaymentId > 0 ? item.PaidDate.ToString("MMM d, yyyy") : "—";
             else if (column == "status")
             {
-                text = item.Status ?? "Pending";
-                OverdueDto late = LateFor(item);
+                text = item.Status.ToString();
+                Payment late = LateFor(item);
                 if (late != null) { PaintLate(e, late); return; }
                 if (item.VoidRequested) { PaintVoidRequested(e); return; }
             }
@@ -169,9 +169,9 @@ namespace MomentumCRM.UserControls
         }
 
         // The late-payment details for a Pending row (null when it is not late)
-        private OverdueDto LateFor(PaymentDto p)
+        private Payment LateFor(Payment p)
         {
-            OverdueDto late;
+            Payment late;
             return p.PaymentId == 0 && _late.TryGetValue(LateKey(p.RetainerId, p.ForMonth), out late) ? late : null;
         }
 
@@ -187,7 +187,7 @@ namespace MomentumCRM.UserControls
         }
 
         // "Overdue (12 days)": grey while it is inside the grace period, amber from the reminder, red from the pause
-        private void PaintLate(DataGridViewCellPaintingEventArgs e, OverdueDto late)
+        private void PaintLate(DataGridViewCellPaintingEventArgs e, Payment late)
         {
             Rectangle b = e.CellBounds;
             using (var pen = new Pen(ColorTranslator.FromHtml("#E5E8F0")))
@@ -208,7 +208,7 @@ namespace MomentumCRM.UserControls
         // void request is waiting (Admin only). It sits at the far right.
         private enum Second { None, Void, Review }
 
-        private static Second SecondFor(PaymentDto p)
+        private static Second SecondFor(Payment p)
         {
             if (!IsPaid(p)) return Second.None;
             if (p.VoidRequested) return IsAdmin ? Second.Review : Second.None;
@@ -230,9 +230,9 @@ namespace MomentumCRM.UserControls
             }
         }
 
-        private static bool IsPaid(PaymentDto p) { return p.PaymentId > 0 && p.Status == "Paid"; }
+        private static bool IsPaid(Payment p) { return p.PaymentId > 0 && p.Status == PaymentStatus.Paid; }
 
-        private void PaintActions(DataGridViewCellPaintingEventArgs e, PaymentDto item)
+        private void PaintActions(DataGridViewCellPaintingEventArgs e, Payment item)
         {
             Rectangle b = e.CellBounds;
             using (var pen = new Pen(ColorTranslator.FromHtml("#E5E8F0")))
@@ -282,13 +282,13 @@ namespace MomentumCRM.UserControls
         }
 
         // The full story of one payment, including the due date and how late (or early) it was
-        private void ShowDetails(PaymentDto item)
+        private void ShowDetails(Payment item)
         {
-            OverdueDto late = LateFor(item);
+            Payment late = LateFor(item);
             DateTime today = DateTime.Today;
             DateTime due = late != null ? today.AddDays(-late.DaysOverdue) : item.ForMonth.Date;   // a retainer's first month is due on its start date
 
-            string status = item.Status ?? "Pending";
+            string status = item.Status.ToString();
             if (late != null)
             {
                 string days = late.DaysOverdue + (late.DaysOverdue == 1 ? " day" : " days");
@@ -305,7 +305,7 @@ namespace MomentumCRM.UserControls
             fields.Add(new KeyValuePair<string, string>("For month", item.ForMonth.ToString("MMMM yyyy")));
             fields.Add(new KeyValuePair<string, string>("Amount", "PHP " + item.Amount.ToString("N2")));
             fields.Add(new KeyValuePair<string, string>("Due date", due.ToString("MMM d, yyyy")));
-            fields.Add(new KeyValuePair<string, string>("Date paid", item.PaidDate.HasValue ? item.PaidDate.Value.ToString("MMM d, yyyy") : "Not paid yet"));
+            fields.Add(new KeyValuePair<string, string>("Date paid", item.PaymentId > 0 ? item.PaidDate.ToString("MMM d, yyyy") : "Not paid yet"));
             fields.Add(new KeyValuePair<string, string>("Status", status));
             if (!string.IsNullOrEmpty(item.RecordedByName)) fields.Add(new KeyValuePair<string, string>("Recorded by", item.RecordedByName));
 
@@ -316,16 +316,16 @@ namespace MomentumCRM.UserControls
                 fields.Add(new KeyValuePair<string, string>("Requested on", Local(item.VoidRequestedAt)));
                 if (item.VoidRequested) fields.Add(new KeyValuePair<string, string>("Request reason", item.VoidRequestReason));
             }
-            if (item.Status == "Voided")
+            if (item.Status == PaymentStatus.Voided)
             {
                 fields.Add(new KeyValuePair<string, string>("Voided by", item.VoidedByName ?? "-"));
                 fields.Add(new KeyValuePair<string, string>("Voided on", Local(item.VoidedAt)));
                 fields.Add(new KeyValuePair<string, string>("Void reason", item.VoidReason ?? "-"));
             }
 
-            if (item.PaidDate.HasValue)
+            if (item.PaymentId > 0)
             {
-                int diff = (item.PaidDate.Value.Date - due).Days;
+                int diff = (item.PaidDate.Date - due).Days;
                 fields.Add(new KeyValuePair<string, string>("Timing",
                     diff <= 0 ? "Paid on time" : "Paid " + diff + (diff == 1 ? " day" : " days") + " after the due date"));
             }
@@ -345,7 +345,7 @@ namespace MomentumCRM.UserControls
         }
 
         // Admin: asks for a reason, then voids at once. Manager: asks for a reason, then sends a request to the Admin.
-        private async Task VoidAsync(PaymentDto item)
+        private async Task VoidAsync(Payment item)
         {
             bool admin = IsAdmin;
             string note = "Void the PHP " + item.Amount.ToString("N2") + " payment from " + item.CustomerName
@@ -376,7 +376,7 @@ namespace MomentumCRM.UserControls
         }
 
         // Admin: approve (the payment is voided, with the Manager's reason) or reject (with a reason; the Manager is told)
-        private async Task ReviewAsync(PaymentDto item)
+        private async Task ReviewAsync(Payment item)
         {
             string who = string.IsNullOrEmpty(item.VoidRequestedByName) ? "A Manager" : item.VoidRequestedByName;
             string msg = who + " asked to void the PHP " + item.Amount.ToString("N2") + " payment from " + item.CustomerName
@@ -411,7 +411,7 @@ namespace MomentumCRM.UserControls
             await LoadAllAsync();
         }
 
-        private async Task OpenDialogAsync(PaymentDto existing)
+        private async Task OpenDialogAsync(Payment existing)
         {
             using (var dialog = new PaymentDialog(_client, existing))
             {

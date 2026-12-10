@@ -341,6 +341,18 @@ namespace MomentumCRM.infrastructure.data
             {
                 entity.HasKey(x => x.PaymentId);
 
+                // screen-only display fields, filled in by the API
+                entity.Ignore(x => x.CustomerId);
+                entity.Ignore(x => x.CustomerName);
+                entity.Ignore(x => x.TierName);
+                entity.Ignore(x => x.RecordedByName);
+                entity.Ignore(x => x.VoidRequested);
+                entity.Ignore(x => x.VoidRequestedByName);
+                entity.Ignore(x => x.VoidedByName);
+                entity.Ignore(x => x.DaysOverdue);
+                entity.Ignore(x => x.Stage);
+                entity.Ignore(x => x.IsLapsePaused);
+
                 entity.Property(x => x.Amount)
                     .HasPrecision(10, 2);
 
@@ -520,6 +532,9 @@ namespace MomentumCRM.infrastructure.data
             builder.Entity<Notification>(entity =>
             {
                 entity.HasKey(x => x.NotificationId);
+
+                entity.Ignore(x => x.CustomerName);
+                entity.Ignore(x => x.ResolvedByName);
 
                 entity.Property(x => x.Type).HasConversion<string>().HasMaxLength(20);
                 entity.Property(x => x.Status).HasConversion<string>().HasMaxLength(20);

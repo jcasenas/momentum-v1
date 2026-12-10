@@ -44,5 +44,33 @@ namespace MomentumCRM.domain.entities
         public Employee? VoidRequestedBy { get; set; }
 
         public Employee? VoidedBy { get; set; }
+
+        // ---- for the screen only: filled in by the API, never saved (EF ignores them) ----
+        public int? CustomerId { get; set; }
+
+        public string? CustomerName { get; set; }
+
+        public string? TierName { get; set; }
+
+        public string? RecordedByName { get; set; }
+
+        public bool VoidRequested { get; set; }         // a Manager asked to void and the Admin has not decided yet
+
+        public string? VoidRequestedByName { get; set; }
+
+        public string? VoidedByName { get; set; }
+
+        // ---- only filled in for late payments (the overdue list) ----
+        public int DaysOverdue { get; set; }
+
+        public string? Stage { get; set; }              // None, Reminder, Pause or Terminate (by the agency's policy)
+
+        public bool IsLapsePaused { get; set; }         // the retainer is paused because of this lateness
+
+        // So a ComboBox shows "Ava Monroe - Growth (PHP 27,000.00)" when a row stands for what a retainer should pay
+        public override string ToString()
+        {
+            return (CustomerName ?? "") + " - " + (TierName ?? "") + " (PHP " + Amount.ToString("N2") + ")";
+        }
     }
 }
