@@ -112,7 +112,7 @@ namespace MomentumCRM.Forms
             this.cboCustomer.Name = "cboCustomer";
             this.cboCustomer.Size = new System.Drawing.Size(384, 31);
             this.cboCustomer.TabIndex = 2;
-            this.cboCustomer.ValueMember = "Id";
+            this.cboCustomer.ValueMember = "CustomerId";
             // 
             // lblStatus
             // 

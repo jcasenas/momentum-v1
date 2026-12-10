@@ -3,6 +3,8 @@ using System.Collections.Generic;
 using System.Drawing;
 using System.Threading.Tasks;
 using System.Windows.Forms;
+using MomentumCRM.domain.entities;
+using MomentumCRM.domain.enums;
 using MomentumCRM.Helpers;
 using MomentumCRM.Models;
 using MomentumCRM.Services;
@@ -16,11 +18,11 @@ namespace MomentumCRM.Forms
 
         private readonly InteractionClient _client;
         private readonly InteractionKind _kind;
-        private readonly InteractionDto _existing;
+        private readonly CustomerInteraction _existing;
 
         public InteractionDialog() : this(null, InteractionKind.Inquiry, null) { } // Designer-only
 
-        public InteractionDialog(InteractionClient client, InteractionKind kind, InteractionDto existing)
+        public InteractionDialog(InteractionClient client, InteractionKind kind, CustomerInteraction existing)
         {
             InitializeComponent();
             _client = client;
@@ -58,12 +60,12 @@ namespace MomentumCRM.Forms
             var customers = await _client.CustomerOptionsAsync(_kind);
             if (!IsAlive) return;
             if (!customers.Success) lblError.Text = customers.Error;
-            cboCustomer.DataSource = customers.Data ?? new List<CustomerOption>();
+            cboCustomer.DataSource = customers.Data ?? new List<Customer>();
 
             if (_existing != null)
             {
                 cboCustomer.SelectedValue = _existing.CustomerId;
-                cboStatus.SelectedItem = _existing.Status == "InProgress" ? "In Progress" : _existing.Status;
+                cboStatus.SelectedItem = _existing.Status == InteractionStatus.InProgress ? "In Progress" : _existing.Status.ToString();
                 txtSubject.Text = _existing.Subject;
                 txtDetails.Text = _existing.Details ?? "";
                 if (_existing.Rating.HasValue) numRating.Value = _existing.Rating.Value;
@@ -75,17 +77,23 @@ namespace MomentumCRM.Forms
         {
             lblError.Text = "";
 
-            var x = new InteractionDto();
+            var x = new CustomerInteraction();
             if (_existing != null) x.InteractionId = _existing.InteractionId;
             x.CustomerId = cboCustomer.SelectedValue is int ? (int)cboCustomer.SelectedValue : 0;
             x.Subject = txtSubject.Text.Trim();
+            if (x.Subject.Length == 0)
+            {
+                lblError.Text = "Subject is required.";
+                txtSubject.Focus();
+                return;
+            }
             x.Details = string.IsNullOrWhiteSpace(txtDetails.Text) ? null : txtDetails.Text.Trim();
 
             // Only save the rating if it's Feedback
             x.Rating = _kind == InteractionKind.Feedback ? (int)numRating.Value : (int?)null;
 
             string status = cboStatus.SelectedItem as string;
-            x.Status = string.IsNullOrEmpty(status) ? "" : status.Replace(" ", "");
+            x.Status = (InteractionStatus)Enum.Parse(typeof(InteractionStatus), (status ?? "Open").Replace(" ", ""));
             x.ResolutionNote = string.IsNullOrWhiteSpace(txtNote.Text) ? null : txtNote.Text.Trim();
 
             btnSave.Enabled = false;

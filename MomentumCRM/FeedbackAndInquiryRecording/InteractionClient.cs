@@ -1,5 +1,7 @@
 ﻿using System.Collections.Generic;
 using System.Threading.Tasks;
+using MomentumCRM.domain.entities;
+using MomentumCRM.domain.enums;
 using MomentumCRM.Models;
 
 namespace MomentumCRM.Services
@@ -16,24 +18,25 @@ namespace MomentumCRM.Services
 
         // branchId null = all branches (the API holds Managers and Staff to their own branch anyway)
         // archived true = archived records only
-        public Task<ApiResponse<List<InteractionDto>>> ListAsync(InteractionKind kind, int? branchId, bool archived = false)
+        public Task<ApiResponse<List<CustomerInteraction>>> ListAsync(InteractionKind kind, int? branchId, bool archived = false)
         {
             string url = "api/interactions/" + kind + "?archived=" + (archived ? "true" : "false");
             if (branchId.HasValue) url += "&branchId=" + branchId.Value;
-            return _api.GetAsync<List<InteractionDto>>(url);
+            return _api.GetAsync<List<CustomerInteraction>>(url);
         }
 
-        public Task<ApiResponse<List<CustomerOption>>> CustomerOptionsAsync(InteractionKind kind)
+        // Customers for the dropdown: only CustomerId and Name are filled
+        public Task<ApiResponse<List<Customer>>> CustomerOptionsAsync(InteractionKind kind)
         {
-            return _api.GetAsync<List<CustomerOption>>("api/interactions/" + kind + "/customers");
+            return _api.GetAsync<List<Customer>>("api/interactions/" + kind + "/customers");
         }
 
-        public Task<ApiResponse<int>> AddAsync(InteractionKind kind, InteractionDto x)
+        public Task<ApiResponse<int>> AddAsync(InteractionKind kind, CustomerInteraction x)
         {
             return _api.PostAsync<int>("api/interactions/" + kind, x);
         }
 
-        public Task<ApiResponse<object>> UpdateAsync(InteractionKind kind, InteractionDto x)
+        public Task<ApiResponse<object>> UpdateAsync(InteractionKind kind, CustomerInteraction x)
         {
             return _api.PutAsync("api/interactions/" + kind + "/" + x.InteractionId, x);
         }

@@ -245,15 +245,11 @@
     <Compile Include="UserManagement\AgencyDto.cs" />
     <Compile Include="BranchManagement\BranchDto.cs" />
     <Compile Include="RetainerAndContractManagement\ContractDto.cs" />
-    <Compile Include="CustomerManagement\CustomerDto.cs" />
     <Compile Include="CustomerManagement\CustomerOption.cs" />
     <Compile Include="BIDashboard\DashboardDto.cs" />
     <Compile Include="Shared\ErrorResponse.cs" />
     <Compile Include="SubscriptionAndTerms\FeaturesDto.cs" />
-    <Compile Include="FeedbackAndInquiryRecording\InteractionDto.cs" />
-    <Compile Include="FeedbackAndInquiryRecording\InteractionKind.cs" />
     <Compile Include="UserManagement\LoginResponse.cs" />
-    <Compile Include="CustomerManagement\ManagerDto.cs" />
     <Compile Include="PaymentRecording\NotificationDto.cs" />
     <Compile Include="PaymentRecording\OverdueDto.cs" />
     <Compile Include="PaymentRecording\PaymentDto.cs" />

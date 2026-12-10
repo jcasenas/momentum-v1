@@ -5,6 +5,7 @@ using System.Drawing;
 using System.Linq;
 using System.Threading.Tasks;
 using System.Windows.Forms;
+using MomentumCRM.domain.entities;
 using MomentumCRM.Forms;
 using MomentumCRM.Helpers;
 using MomentumCRM.Models;
@@ -19,9 +20,9 @@ namespace MomentumCRM.UserControls
 
         private CustomerClient _client;
         private PagerBar _pager;
-        private List<CustomerDto> _allCustomers = new List<CustomerDto>();
-        private List<CustomerDto> _archived;   // loaded when the Archived filter is first chosen
-        private List<CustomerDto> _shown = new List<CustomerDto>();
+        private List<Customer> _allCustomers = new List<Customer>();
+        private List<Customer> _archived;   // loaded when the Archived filter is first chosen
+        private List<Customer> _shown = new List<Customer>();
         private string _presetStatus;   // sent by the Dashboard, applied when the page loads
 
         public CustomersScreen()
@@ -68,7 +69,7 @@ namespace MomentumCRM.UserControls
                 ShowError(result.Error, "Customers");
                 return;
             }
-            _allCustomers = result.Data ?? new List<CustomerDto>();
+            _allCustomers = result.Data ?? new List<Customer>();
             ApplyFilter();
         }
 
@@ -80,7 +81,7 @@ namespace MomentumCRM.UserControls
             var result = await _client.ListAsync(App.BranchId, true);
             if (!IsAlive) return;
             if (!result.Success) ShowError(result.Error, "Customers");
-            _archived = result.Data ?? new List<CustomerDto>();
+            _archived = result.Data ?? new List<Customer>();
         }
 
         private async Task ReloadAsync()
@@ -99,7 +100,7 @@ namespace MomentumCRM.UserControls
         {
             if (!IsUsable(grid)) return;
             bool archivedView = IsArchivedView;
-            var source = archivedView ? (_archived ?? new List<CustomerDto>()) : _allCustomers;
+            var source = archivedView ? (_archived ?? new List<Customer>()) : _allCustomers;
             string term = txtSearch.Text.Trim();
             string status = cboStatus.SelectedIndex > 0 && !archivedView ? cboStatus.SelectedItem as string : null;
 
@@ -108,7 +109,7 @@ namespace MomentumCRM.UserControls
                     || x.Name.IndexOf(term, StringComparison.OrdinalIgnoreCase) >= 0
                     || (x.Email != null && x.Email.IndexOf(term, StringComparison.OrdinalIgnoreCase) >= 0)
                     || (x.MobileNumber != null && x.MobileNumber.IndexOf(term, StringComparison.OrdinalIgnoreCase) >= 0))
-                .Where(x => status == null || x.Status == status)
+                .Where(x => status == null || x.Status.ToString() == status)
                 .ToList();
             _shown = _pager.Slice(filtered);
 
@@ -127,15 +128,15 @@ namespace MomentumCRM.UserControls
 
             e.PaintBackground(e.CellBounds, true);
             string column = grid.Columns[e.ColumnIndex].Name;
-            CustomerDto item = _shown[e.RowIndex];
+            Customer item = _shown[e.RowIndex];
 
             string text = "";
             if (column == "name") text = item.Name;
             else if (column == "email") text = item.Email ?? "—";
             else if (column == "mobile") text = item.MobileNumber ?? "—";
-            else if (column == "contentType") text = item.ContentType;
+            else if (column == "contentType") text = item.ContentType.ToString();
             else if (column == "manager") text = item.ManagerName ?? "—";
-            else if (column == "status") text = item.Status;
+            else if (column == "status") text = item.Status.ToString();
 
             Rectangle b = e.CellBounds;
             using (var pen = new Pen(ColorTranslator.FromHtml("#E5E8F0")))
@@ -189,15 +190,15 @@ namespace MomentumCRM.UserControls
             return ActionViewRect(cell).Contains(new Point(cell.X + x, cell.Y + y));
         }
 
-        private void ViewItem(CustomerDto item)
+        private void ViewItem(Customer item)
         {
             var fields = new List<KeyValuePair<string, string>>
             {
                 new KeyValuePair<string, string>("Name", item.Name),
                 new KeyValuePair<string, string>("Email", item.Email),
                 new KeyValuePair<string, string>("Mobile number", item.MobileNumber),
-                new KeyValuePair<string, string>("Content type", item.ContentType),
-                new KeyValuePair<string, string>("Status", item.Status),
+                new KeyValuePair<string, string>("Content type", item.ContentType.ToString()),
+                new KeyValuePair<string, string>("Status", item.Status.ToString()),
                 new KeyValuePair<string, string>("Manager", item.ManagerName),
                 new KeyValuePair<string, string>("Internal notes", item.InternalNotes)
             };
@@ -303,7 +304,7 @@ namespace MomentumCRM.UserControls
                 await ArchiveAsync(_shown[e.RowIndex], false);
         }
 
-        private async Task OpenDialogAsync(CustomerDto existing)
+        private async Task OpenDialogAsync(Customer existing)
         {
             using (var dialog = new CustomerDialog(_client, existing))
             {
@@ -312,7 +313,7 @@ namespace MomentumCRM.UserControls
             }
         }
 
-        private async Task ArchiveAsync(CustomerDto item, bool archive)
+        private async Task ArchiveAsync(Customer item, bool archive)
         {
             string verb = archive ? "Archive" : "Restore";
             string question = verb + " \"" + item.Name + "\"?" + (archive ? " You can restore it later from the Archived filter." : "");

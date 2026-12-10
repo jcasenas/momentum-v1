@@ -5,6 +5,8 @@ using System.Drawing;
 using System.Linq;
 using System.Threading.Tasks;
 using System.Windows.Forms;
+using MomentumCRM.domain.entities;
+using MomentumCRM.domain.enums;
 using MomentumCRM.Forms;
 using MomentumCRM.Helpers;
 using MomentumCRM.Models;
@@ -21,9 +23,9 @@ namespace MomentumCRM.UserControls
 
         private InteractionClient _client;
         private PagerBar _pager;
-        private readonly Dictionary<InteractionKind, List<InteractionDto>> _lists = new Dictionary<InteractionKind, List<InteractionDto>>();
-        private readonly Dictionary<InteractionKind, List<InteractionDto>> _archived = new Dictionary<InteractionKind, List<InteractionDto>>();
-        private List<InteractionDto> _shown = new List<InteractionDto>();
+        private readonly Dictionary<InteractionKind, List<CustomerInteraction>> _lists = new Dictionary<InteractionKind, List<CustomerInteraction>>();
+        private readonly Dictionary<InteractionKind, List<CustomerInteraction>> _archived = new Dictionary<InteractionKind, List<CustomerInteraction>>();
+        private List<CustomerInteraction> _shown = new List<CustomerInteraction>();
         private InteractionKind _kind = InteractionKind.Inquiry;
         private bool _presetOpen;   // sent by the Dashboard: show what is still Open
 
@@ -114,7 +116,7 @@ namespace MomentumCRM.UserControls
                 var result = await _client.ListAsync(kind, App.BranchId);
                 if (!IsLatest(id)) return;
                 if (!result.Success && error == null) error = result.Error;
-                _lists[kind] = result.Data ?? new List<InteractionDto>();
+                _lists[kind] = result.Data ?? new List<CustomerInteraction>();
             }
             UpdateTabs();
             ApplyFilter();
@@ -124,7 +126,7 @@ namespace MomentumCRM.UserControls
 
         // The "Archived" status filter switches the list to archived records
         // Staff can only edit or archive records they logged. Managers and Admins can change any. The API enforces this too.
-        private static bool CanModify(InteractionDto item)
+        private static bool CanModify(CustomerInteraction item)
         {
             return App.Session.Role != "Staff" || item.LoggedById == App.Session.EmployeeId;
         }
@@ -136,7 +138,7 @@ namespace MomentumCRM.UserControls
             var result = await _client.ListAsync(kind, App.BranchId, true);
             if (!IsAlive) return;
             if (!result.Success) ShowError(result.Error, "Feedback and Inquiries");
-            _archived[kind] = result.Data ?? new List<InteractionDto>();
+            _archived[kind] = result.Data ?? new List<CustomerInteraction>();
         }
 
         private async Task ReloadAsync()
@@ -156,15 +158,15 @@ namespace MomentumCRM.UserControls
             if (!IsUsable(grid)) return;
             bool archivedView = IsArchivedView;
             var source = archivedView ? _archived : _lists;
-            List<InteractionDto> all = source.ContainsKey(_kind) ? source[_kind] : new List<InteractionDto>();
+            List<CustomerInteraction> all = source.ContainsKey(_kind) ? source[_kind] : new List<CustomerInteraction>();
             string term = txtSearch.Text.Trim();
             string status = cboStatus.SelectedIndex > 0 && !archivedView ? ToApi(cboStatus.SelectedItem as string) : null;
 
             var filtered = all
                 .Where(x => term == ""
-                    || x.CustomerName.IndexOf(term, StringComparison.OrdinalIgnoreCase) >= 0
+                    || (x.CustomerName ?? "").IndexOf(term, StringComparison.OrdinalIgnoreCase) >= 0
                     || x.Subject.IndexOf(term, StringComparison.OrdinalIgnoreCase) >= 0)
-                .Where(x => status == null || x.Status == status)
+                .Where(x => status == null || x.Status.ToString() == status)
                 .ToList();
             _shown = _pager.Slice(filtered);
 
@@ -183,13 +185,13 @@ namespace MomentumCRM.UserControls
 
             e.PaintBackground(e.CellBounds, true);
             string column = grid.Columns[e.ColumnIndex].Name;
-            InteractionDto item = _shown[e.RowIndex];
+            CustomerInteraction item = _shown[e.RowIndex];
 
             string text = "";
             if (column == "customer") text = item.CustomerName;
             else if (column == "subject") text = item.Subject;
             else if (column == "rating") text = item.Rating.HasValue ? item.Rating.Value + " / 5" : "—";
-            else if (column == "status") text = item.Status;
+            else if (column == "status") text = item.Status.ToString();
             else if (column == "loggedBy") text = item.LoggedByName;
             else if (column == "date") text = DateTime.SpecifyKind(item.DateLogged, DateTimeKind.Utc).ToLocalTime().ToString("MMM d, yyyy");
 
@@ -268,10 +270,10 @@ namespace MomentumCRM.UserControls
             return ActionViewRect(cell).Contains(new Point(cell.X + x, cell.Y + y));
         }
 
-        private void ViewItem(InteractionDto item)
+        private void ViewItem(CustomerInteraction item)
         {
             string kind = _kind.ToString();
-            string status = item.Status == "InProgress" ? "In Progress" : item.Status;
+            string status = item.Status == InteractionStatus.InProgress ? "In Progress" : item.Status.ToString();
             var fields = new List<KeyValuePair<string, string>>
             {
                 new KeyValuePair<string, string>("Customer", item.CustomerName),
@@ -398,7 +400,7 @@ namespace MomentumCRM.UserControls
             }
         }
 
-        private async Task OpenDialogAsync(InteractionDto existing)
+        private async Task OpenDialogAsync(CustomerInteraction existing)
         {
             using (var dialog = new InteractionDialog(_client, _kind, existing))
             {
@@ -410,7 +412,7 @@ namespace MomentumCRM.UserControls
             grid.CurrentCell = null;
         }
 
-        private async Task ArchiveAsync(InteractionDto item, bool archive)
+        private async Task ArchiveAsync(CustomerInteraction item, bool archive)
         {
             string verb = archive ? "Archive" : "Restore";
             string question = verb + " \"" + item.Subject + "\"?" + (archive ? " You can restore it later from the Archived filter." : "");
@@ -439,8 +441,8 @@ namespace MomentumCRM.UserControls
             int tab = Array.IndexOf(Kinds, _kind);
             for (int i = 0; i < Kinds.Length; i++)
             {
-                List<InteractionDto> list;
-                if (_lists.TryGetValue(Kinds[i], out list) && list.Any(x => x.Status == "Open")) { tab = i; break; }
+                List<CustomerInteraction> list;
+                if (_lists.TryGetValue(Kinds[i], out list) && list.Any(x => x.Status == InteractionStatus.Open)) { tab = i; break; }
             }
             SelectTab(tab);
             int open = cboStatus.Items.IndexOf("Open");

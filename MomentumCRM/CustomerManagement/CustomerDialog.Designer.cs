@@ -140,8 +140,8 @@ namespace MomentumCRM.Forms
             // cboManager
             this.cboManager.DropDownStyle = System.Windows.Forms.ComboBoxStyle.DropDownList;
             this.cboManager.Width = 384;
-            this.cboManager.DisplayMember = "Name";
-            this.cboManager.ValueMember = "Id";
+            this.cboManager.DisplayMember = "FullName";
+            this.cboManager.ValueMember = "EmployeeId";
 
             // lblMobile
             this.lblMobile.Text = "Mobile number (optional)";

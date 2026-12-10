@@ -1,15 +1,15 @@
-﻿using MomentumCRM.Helpers;
+﻿using MomentumCRM.domain.entities;
+using MomentumCRM.domain.enums;
+using MomentumCRM.Helpers;
 using MomentumCRM.Models;
 using MomentumCRM.Services;
 using MomentumCRM.UIComponents;
 using System;
 using System.Collections.Generic;
-using System.Data.SqlClient;
 using System.Drawing;
 using System.Linq;
 using System.Threading.Tasks;
 using System.Windows.Forms;
-using System.Xml.Linq;
 
 namespace MomentumCRM.Forms
 {
@@ -24,13 +24,13 @@ namespace MomentumCRM.Forms
         public static readonly string[] Statuses = { "Prospect", "Active", "Paused", "Churned" };
 
         private readonly CustomerClient _client;
-        private readonly CustomerDto _existing;
-        private List<ManagerDto> _managers = new List<ManagerDto>();
+        private readonly Customer _existing;
+        private List<Employee> _managers = new List<Employee>();
         private bool _loading;
 
         public CustomerDialog() : this(null, null) { } // Designer-only
 
-        public CustomerDialog(CustomerClient client, CustomerDto existing)
+        public CustomerDialog(CustomerClient client, Customer existing)
         {
             InitializeComponent();
             _client = client;
@@ -89,7 +89,7 @@ namespace MomentumCRM.Forms
             var managers = await _client.ManagersAsync();
             if (!IsAlive) return;
             if (!managers.Success) lblError.Text = managers.Error;
-            _managers = managers.Data ?? new List<ManagerDto>();
+            _managers = managers.Data ?? new List<Employee>();
 
             if (_existing != null)
             {
@@ -97,8 +97,8 @@ namespace MomentumCRM.Forms
                 txtEmail.Text = _existing.Email ?? "";
                 PhoneInput.Show(txtMobile, _existing.MobileNumber, App.Session.CountryCode);
                 txtNotes.Text = _existing.InternalNotes ?? "";
-                cboContentType.SelectedItem = _existing.ContentType;
-                cboStatus.SelectedItem = _existing.Status;
+                cboContentType.SelectedItem = _existing.ContentType.ToString();
+                cboStatus.SelectedItem = _existing.Status.ToString();
             }
 
             if (cboBranch.Items.Count > 0)
@@ -115,15 +115,15 @@ namespace MomentumCRM.Forms
         private void FillManagers(int? selectId)
         {
             var branch = cboBranch.SelectedItem as BranchDto;
-            IEnumerable<ManagerDto> list = _managers;
+            IEnumerable<Employee> list = _managers;
             if (App.Session.BranchingEnabled && branch != null)
                 list = list.Where(m => m.BranchId == branch.Id);
 
             cboManager.Items.Clear();
-            cboManager.Items.Add(new ManagerDto { Id = 0, Name = "(no manager yet)" });
+            cboManager.Items.Add(new Employee { EmployeeId = 0, FullName = "(no manager yet)" });
             cboManager.Items.AddRange(list.ToArray());
 
-            ManagerDto pick = selectId.HasValue ? cboManager.Items.Cast<ManagerDto>().FirstOrDefault(m => m.Id == selectId.Value) : null;
+            Employee pick = selectId.HasValue ? cboManager.Items.Cast<Employee>().FirstOrDefault(m => m.EmployeeId == selectId.Value) : null;
             cboManager.SelectedItem = pick ?? cboManager.Items[0];
             ApplyManagerState();
         }
@@ -140,9 +140,15 @@ namespace MomentumCRM.Forms
         {
             lblError.Text = "";
 
-            var x = new CustomerDto();
+            var x = new Customer();
             if (_existing != null) x.CustomerId = _existing.CustomerId;
             x.Name = txtName.Text.Trim();
+            if (x.Name.Length == 0)
+            {
+                lblError.Text = "Name is required.";
+                txtName.Focus();
+                return;
+            }
             x.Email = string.IsNullOrWhiteSpace(txtEmail.Text) ? null : txtEmail.Text.Trim();
             string mobile, mobileError;
             if (!PhoneInput.Read(txtMobile, App.Session.CountryCode, false, out mobile, out mobileError))
@@ -153,12 +159,12 @@ namespace MomentumCRM.Forms
             }
             x.MobileNumber = mobile;
             x.InternalNotes = string.IsNullOrWhiteSpace(txtNotes.Text) ? null : txtNotes.Text.Trim();
-            x.ContentType = cboContentType.SelectedItem as string;
-            x.Status = cboStatus.SelectedItem as string;
+            x.ContentType = (ContentType)Enum.Parse(typeof(ContentType), (string)cboContentType.SelectedItem);
+            x.Status = (CustomerStatus)Enum.Parse(typeof(CustomerStatus), (string)cboStatus.SelectedItem);
             var branch = cboBranch.SelectedItem as BranchDto;
             x.BranchId = branch != null ? branch.Id : (int?)null;
-            var manager = cboManager.SelectedItem as ManagerDto;
-            x.ManagerId = manager != null && manager.Id != 0 ? manager.Id : (int?)null;
+            var manager = cboManager.SelectedItem as Employee;
+            x.ManagerId = manager != null && manager.EmployeeId != 0 ? manager.EmployeeId : (int?)null;
 
             btnSave.Enabled = false;
             bool ok;

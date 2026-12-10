@@ -118,6 +118,12 @@ namespace MomentumCRM.infrastructure.data
             {
                 entity.HasKey(x => x.CustomerId);
 
+                // screen-only display fields, filled in by the API
+                entity.Ignore(x => x.BranchName);
+                entity.Ignore(x => x.ManagerName);
+                entity.Ignore(x => x.TierName);
+                entity.Ignore(x => x.ContractExpiry);
+
                 entity.Property(x => x.Name)
                     .HasMaxLength(100)
                     .IsRequired();
@@ -161,6 +167,11 @@ namespace MomentumCRM.infrastructure.data
             builder.Entity<CustomerInteraction>(entity =>
             {
                 entity.HasKey(x => x.InteractionId);
+
+                // screen-only display fields, filled in by the API
+                entity.Ignore(x => x.CustomerName);
+                entity.Ignore(x => x.LoggedByName);
+                entity.Ignore(x => x.ResolvedByName);
 
                 entity.Property(x => x.Type)
                     .HasConversion<string>()

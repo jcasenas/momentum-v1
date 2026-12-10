@@ -32,5 +32,14 @@ namespace MomentumCRM.domain.entities
         public Branch? Branch { get; set; }
 
         public Employee? Manager { get; set; }
+
+        // ---- for the screen only: filled in by the API, never saved (EF ignores them) ----
+        public string? BranchName { get; set; }
+
+        public string? ManagerName { get; set; }
+
+        public string? TierName { get; set; }           // the tier of the customer's Active retainer
+
+        public DateTime? ContractExpiry { get; set; }   // expiry of the customer's Active contract
     }
 }

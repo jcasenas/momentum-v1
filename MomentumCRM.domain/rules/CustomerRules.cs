@@ -2,7 +2,7 @@
 using System.Collections.Generic;
 using System.Linq;
 using System.Net.Mail;
-using MomentumCRM.domain.dtos;
+using MomentumCRM.domain.entities;
 using MomentumCRM.domain.enums;
 
 namespace MomentumCRM.domain.rules
@@ -12,7 +12,7 @@ namespace MomentumCRM.domain.rules
     {
         // branchingEnabled: the agency has branches, so every customer must belong to one
         // countryCode: the agency's country, so the mobile number is checked the way that country writes it
-        public static List<string> Validate(CustomerDto x, bool branchingEnabled, string? countryCode = null)
+        public static List<string> Validate(Customer x, bool branchingEnabled, string? countryCode = null)
         {
             var errors = new List<string>();
 

@@ -1,6 +1,6 @@
 ﻿using System;
 using System.Collections.Generic;
-using MomentumCRM.domain.dtos;
+using MomentumCRM.domain.entities;
 using MomentumCRM.domain.enums;
 
 namespace MomentumCRM.domain.rules
@@ -9,7 +9,7 @@ namespace MomentumCRM.domain.rules
     public static class InteractionRules
     {
         // Returns the problems found. An empty list means the record is valid.
-        public static List<string> Validate(InteractionKind kind, InteractionDto x)
+        public static List<string> Validate(InteractionKind kind, CustomerInteraction x)
         {
             var errors = new List<string>();
 

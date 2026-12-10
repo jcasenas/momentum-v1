@@ -1,5 +1,6 @@
 ﻿using System.Collections.Generic;
 using System.Threading.Tasks;
+using MomentumCRM.domain.entities;
 using MomentumCRM.Models;
 
 namespace MomentumCRM.Services
@@ -15,11 +16,11 @@ namespace MomentumCRM.Services
 
         // branchId null = all branches (the API holds Managers to their own branch anyway)
         // archived true = archived customers only
-        public Task<ApiResponse<List<CustomerDto>>> ListAsync(int? branchId, bool archived = false)
+        public Task<ApiResponse<List<Customer>>> ListAsync(int? branchId, bool archived = false)
         {
             string url = "api/customers?archived=" + (archived ? "true" : "false");
             if (branchId.HasValue) url += "&branchId=" + branchId.Value;
-            return _api.GetAsync<List<CustomerDto>>(url);
+            return _api.GetAsync<List<Customer>>(url);
         }
 
         // Customers for a dropdown on another screen. Retainers and contracts leave Prospects out.
@@ -28,17 +29,18 @@ namespace MomentumCRM.Services
             return _api.GetAsync<List<CustomerOption>>("api/customers/options?includeProspects=" + (includeProspects ? "true" : "false"));
         }
 
-        public Task<ApiResponse<List<ManagerDto>>> ManagersAsync()
+        // Managers for the dropdown: EmployeeId, FullName and BranchId are filled
+        public Task<ApiResponse<List<Employee>>> ManagersAsync()
         {
-            return _api.GetAsync<List<ManagerDto>>("api/customers/managers");
+            return _api.GetAsync<List<Employee>>("api/customers/managers");
         }
 
-        public Task<ApiResponse<int>> AddAsync(CustomerDto x)
+        public Task<ApiResponse<int>> AddAsync(Customer x)
         {
             return _api.PostAsync<int>("api/customers", x);
         }
 
-        public Task<ApiResponse<object>> UpdateAsync(CustomerDto x)
+        public Task<ApiResponse<object>> UpdateAsync(Customer x)
         {
             return _api.PutAsync("api/customers/" + x.CustomerId, x);
         }
