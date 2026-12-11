@@ -1,4 +1,6 @@
-﻿using MomentumCRM.Forms;
+﻿using MomentumCRM.domain.entities;
+using MomentumCRM.domain.enums;
+using MomentumCRM.Forms;
 using MomentumCRM.Helpers;
 using MomentumCRM.Models;
 using MomentumCRM.Services;
@@ -25,17 +27,17 @@ namespace MomentumCRM.UserControls
         private string[] _tabNames;
         private View _view = View.Retainers;
 
-        private List<RetainerDto> _retainers = new List<RetainerDto>();
-        private List<ContractDto> _contracts = new List<ContractDto>();
-        private List<TierDto> _tiers = new List<TierDto>();
-        private List<RetainerDto> _shownRetainers = new List<RetainerDto>();
-        private List<ContractDto> _shownContracts = new List<ContractDto>();
-        private List<TierDto> _shownTiers = new List<TierDto>();
+        private List<Retainer> _retainers = new List<Retainer>();
+        private List<Contract> _contracts = new List<Contract>();
+        private List<RetainerTier> _tiers = new List<RetainerTier>();
+        private List<Retainer> _shownRetainers = new List<Retainer>();
+        private List<Contract> _shownContracts = new List<Contract>();
+        private List<RetainerTier> _shownTiers = new List<RetainerTier>();
 
         // Archived records are loaded only when the "Archived" status is picked
-        private List<RetainerDto> _arcRetainers = new List<RetainerDto>();
-        private List<ContractDto> _arcContracts = new List<ContractDto>();
-        private List<TierDto> _arcTiers = new List<TierDto>();
+        private List<Retainer> _arcRetainers = new List<Retainer>();
+        private List<Contract> _arcContracts = new List<Contract>();
+        private List<RetainerTier> _arcTiers = new List<RetainerTier>();
         private bool _arcLoaded;
 
         private PagerBar _pager;
@@ -113,19 +115,19 @@ namespace MomentumCRM.UserControls
             var retainers = await _client.RetainersAsync(App.BranchId, true);
             if (!IsAlive) return;
             if (!retainers.Success) error = retainers.Error;
-            _arcRetainers = retainers.Data ?? new List<RetainerDto>();
+            _arcRetainers = retainers.Data ?? new List<Retainer>();
 
             var contracts = await _client.ContractsAsync(App.BranchId, true);
             if (!IsAlive) return;
             if (!contracts.Success && error == null) error = contracts.Error;
-            _arcContracts = contracts.Data ?? new List<ContractDto>();
+            _arcContracts = contracts.Data ?? new List<Contract>();
 
             if (Array.IndexOf(_views, View.Tiers) >= 0)
             {
                 var tiers = await _client.TiersAsync(false, true);
                 if (!IsAlive) return;
                 if (!tiers.Success && error == null) error = tiers.Error;
-                _arcTiers = tiers.Data ?? new List<TierDto>();
+                _arcTiers = tiers.Data ?? new List<RetainerTier>();
             }
 
             _arcLoaded = true;
@@ -173,19 +175,19 @@ namespace MomentumCRM.UserControls
             var retainers = await _client.RetainersAsync(App.BranchId);
             if (!IsAlive) return;
             if (!retainers.Success) error = retainers.Error;
-            _retainers = retainers.Data ?? new List<RetainerDto>();
+            _retainers = retainers.Data ?? new List<Retainer>();
 
             var contracts = await _client.ContractsAsync(App.BranchId);
             if (!IsAlive) return;
             if (!contracts.Success && error == null) error = contracts.Error;
-            _contracts = contracts.Data ?? new List<ContractDto>();
+            _contracts = contracts.Data ?? new List<Contract>();
 
             if (Array.IndexOf(_views, View.Tiers) >= 0)
             {
                 var tiers = await _client.TiersAsync(false);
                 if (!IsAlive) return;
                 if (!tiers.Success && error == null) error = tiers.Error;
-                _tiers = tiers.Data ?? new List<TierDto>();
+                _tiers = tiers.Data ?? new List<RetainerTier>();
             }
 
             UpdateTabs();
@@ -225,7 +227,7 @@ namespace MomentumCRM.UserControls
             {
                 _shownRetainers = retainerSource
                     .Where(x => term == "" || Has(x.CustomerName, term) || Has(x.TierName, term))
-                    .Where(x => status == null || x.Status == status)
+                    .Where(x => status == null || x.Status.ToString() == status)
                     .ToList();
                 total = retainerSource.Count;
             }
@@ -236,9 +238,9 @@ namespace MomentumCRM.UserControls
                 DateTime limit = today.AddDays(SoonDays);
                 var contractQuery = contractSource
                     .Where(x => term == "" || Has(x.CustomerName, term))
-                    .Where(x => status == null || x.Status == status);
-                if (expiry == 1) contractQuery = contractQuery.Where(x => x.Status == "Active" && x.ExpiryDate.Date <= limit).OrderBy(x => x.ExpiryDate);
-                else if (expiry == 2) contractQuery = contractQuery.Where(x => x.Status == "Active" && x.ExpiryDate.Date > limit).OrderBy(x => x.ExpiryDate);
+                    .Where(x => status == null || x.Status.ToString() == status);
+                if (expiry == 1) contractQuery = contractQuery.Where(x => x.Status == ContractStatus.Active && x.ExpiryDate.Date <= limit).OrderBy(x => x.ExpiryDate);
+                else if (expiry == 2) contractQuery = contractQuery.Where(x => x.Status == ContractStatus.Active && x.ExpiryDate.Date > limit).OrderBy(x => x.ExpiryDate);
                 _shownContracts = contractQuery.ToList();
                 total = contractSource.Count;
             }
@@ -432,7 +434,7 @@ namespace MomentumCRM.UserControls
             Painter.DrawBadge(g, cell, label, back, fore);
         }
 
-        private static void PaintRetainer(Graphics g, Rectangle cell, string column, RetainerDto x)
+        private static void PaintRetainer(Graphics g, Rectangle cell, string column, Retainer x)
         {
             if (column == "customer") PaintCustomer(g, cell, x.CustomerName, "RET-" + x.RetainerId.ToString("0000"));
             else if (column == "tier") Painter.DrawBadge(g, cell, x.TierName, Theme.BlueTint, Theme.Base);
@@ -444,13 +446,13 @@ namespace MomentumCRM.UserControls
             }
             else if (column == "start") PaintText(g, cell, x.StartDate.ToString("MMM d, yyyy"), Theme.StormBlue, false);
             else if (column == "end") PaintText(g, cell, x.EndDate.HasValue ? x.EndDate.Value.ToString("MMM d, yyyy") : "Ongoing", Theme.StormBlue, false);
-            else if (column == "status") PaintStatus(g, cell, x.Status, x.Status);
+            else if (column == "status") PaintStatus(g, cell, x.Status.ToString(), x.Status.ToString());
         }
 
-        private static void PaintContract(Graphics g, Rectangle cell, string column, ContractDto x)
+        private static void PaintContract(Graphics g, Rectangle cell, string column, Contract x)
         {
             DateTime today = DateTime.Today;
-            bool active = x.Status == "Active";
+            bool active = x.Status == ContractStatus.Active;
             bool past = active && x.ExpiryDate.Date < today;
             bool soon = active && !past && x.ExpiryDate.Date <= today.AddDays(30);
 
@@ -462,11 +464,11 @@ namespace MomentumCRM.UserControls
             {
                 if (past) Painter.DrawBadge(g, cell, "Past expiry", Theme.RedTint, Theme.RedText);
                 else if (soon) Painter.DrawBadge(g, cell, "Expiring soon", Theme.AmberTint, Theme.AmberText);
-                else PaintStatus(g, cell, x.Status, x.Status);
+                else PaintStatus(g, cell, x.Status.ToString(), x.Status.ToString());
             }
         }
 
-        private static void PaintTier(Graphics g, Rectangle cell, string column, TierDto x)
+        private static void PaintTier(Graphics g, Rectangle cell, string column, RetainerTier x)
         {
             if (column == "name") PaintText(g, cell, x.Name, Theme.InkBlue, true);
             else if (column == "fee") PaintText(g, cell, Painter.Money(x.MonthlyFee), Theme.InkBlue, false);
@@ -519,7 +521,7 @@ namespace MomentumCRM.UserControls
             string title;
             var fields = new List<KeyValuePair<string, string>>();
 
-            if (item is RetainerDto r)
+            if (item is Retainer r)
             {
                 title = "Retainer details";
                 AddField(fields, "Retainer ID", "RET-" + r.RetainerId.ToString("0000"));
@@ -529,14 +531,14 @@ namespace MomentumCRM.UserControls
                 AddField(fields, "Promotion", r.PercentOff.HasValue ? r.PercentOff.Value.ToString("0.##") + "% off" : "None");
                 AddField(fields, "Start date", r.StartDate.ToString("MMM d, yyyy"));
                 AddField(fields, "End date", r.EndDate.HasValue ? r.EndDate.Value.ToString("MMM d, yyyy") : "Ongoing");
-                AddField(fields, "Status", r.Status + (r.IsArchived ? " (archived)" : ""));
+                AddField(fields, "Status", r.Status.ToString() + (r.IsArchived ? " (archived)" : ""));
             }
-            else if (item is ContractDto c)
+            else if (item is Contract c)
             {
                 title = "Contract details";
 
                 DateTime today = DateTime.Today;
-                bool active = c.Status == "Active";
+                bool active = c.Status == ContractStatus.Active;
                 string note = active && c.ExpiryDate.Date < today ? " (past expiry)"
                             : active && c.ExpiryDate.Date <= today.AddDays(30) ? " (expiring soon)"
                             : "";
@@ -546,11 +548,11 @@ namespace MomentumCRM.UserControls
                 AddField(fields, "Version", "v" + c.Version);
                 AddField(fields, "Signed", c.SignedDate.ToString("MMM d, yyyy"));
                 AddField(fields, "Expiry", c.ExpiryDate.ToString("MMM d, yyyy") + note);
-                AddField(fields, "Status", c.Status + (c.IsArchived ? " (archived)" : ""));
+                AddField(fields, "Status", c.Status.ToString() + (c.IsArchived ? " (archived)" : ""));
             }
             else
             {
-                var t = (TierDto)item;
+                var t = (RetainerTier)item;
                 title = "Tier details";
                 AddField(fields, "Tier", t.Name);
                 AddField(fields, "Monthly fee", Painter.Money(t.MonthlyFee));
@@ -565,9 +567,9 @@ namespace MomentumCRM.UserControls
         private async Task OpenDialogAsync(object existing)
         {
             Form dialog;
-            if (_view == View.Retainers) dialog = new RetainerDialog(_client, _customers, existing as RetainerDto);
-            else if (_view == View.Contracts) dialog = new ContractDialog(_client, _customers, existing as ContractDto);
-            else dialog = new TierDialog(_client, existing as TierDto);
+            if (_view == View.Retainers) dialog = new RetainerDialog(_client, _customers, existing as Retainer);
+            else if (_view == View.Contracts) dialog = new ContractDialog(_client, _customers, existing as Contract);
+            else dialog = new TierDialog(_client, existing as RetainerTier);
 
             using (dialog)
             {
@@ -581,7 +583,7 @@ namespace MomentumCRM.UserControls
             string label;
             if (_view == View.Retainers) label = "this retainer";
             else if (_view == View.Contracts) label = "this contract";
-            else label = "the tier \"" + ((TierDto)item).Name + "\"";
+            else label = "the tier \"" + ((RetainerTier)item).Name + "\"";
 
             string verb = archive ? "Archive" : "Restore";
             string note = archive ? " It will be hidden from the list but kept, and can be restored later." : "";
@@ -589,9 +591,9 @@ namespace MomentumCRM.UserControls
                 return;
 
             ApiResponse<object> result;
-            if (_view == View.Retainers) result = await _client.ArchiveRetainerAsync(((RetainerDto)item).RetainerId, archive);
-            else if (_view == View.Contracts) result = await _client.ArchiveContractAsync(((ContractDto)item).ContractId, archive);
-            else result = await _client.ArchiveTierAsync(((TierDto)item).RetainerTierId, archive);
+            if (_view == View.Retainers) result = await _client.ArchiveRetainerAsync(((Retainer)item).RetainerId, archive);
+            else if (_view == View.Contracts) result = await _client.ArchiveContractAsync(((Contract)item).ContractId, archive);
+            else result = await _client.ArchiveTierAsync(((RetainerTier)item).RetainerTierId, archive);
             if (!IsAlive) return;
 
             if (!result.Success)

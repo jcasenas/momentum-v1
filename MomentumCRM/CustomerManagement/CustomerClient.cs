@@ -23,12 +23,6 @@ namespace MomentumCRM.Services
             return _api.GetAsync<List<Customer>>(url);
         }
 
-        // Customers for a dropdown on another screen. Retainers and contracts leave Prospects out.
-        public Task<ApiResponse<List<CustomerOption>>> OptionsAsync(bool includeProspects)
-        {
-            return _api.GetAsync<List<CustomerOption>>("api/customers/options?includeProspects=" + (includeProspects ? "true" : "false"));
-        }
-
         // Managers for the dropdown: EmployeeId, FullName and BranchId are filled
         public Task<ApiResponse<List<Employee>>> ManagersAsync()
         {

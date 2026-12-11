@@ -62,17 +62,6 @@ namespace MomentumCRM.api.Controllers
             return list.Select(ForScreen).ToList();
         }
 
-        // GET api/customers/options?includeProspects=false   (for the customer dropdowns on other screens; Prospects optional)
-        [HttpGet("options")]
-        public ActionResult<List<CustomerOptionDto>> Options(bool includeProspects)
-        {
-            var session = TokenService.ReadSession(User);
-            if (session.Role == Role.Staff) return Forbid();
-
-            using var ctx = _tenants.Create(session.CompanyCode, session.ServerName, session.DatabaseName);
-            return new CustomerRepository(ctx).GetOptions(includeProspects, EffectiveBranch(session, null));
-        }
-
         // GET api/customers/managers   (only EmployeeId, FullName and BranchId are filled)
         [HttpGet("managers")]
         public ActionResult<List<Employee>> Managers()

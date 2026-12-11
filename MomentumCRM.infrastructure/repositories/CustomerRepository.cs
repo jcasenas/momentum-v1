@@ -1,5 +1,4 @@
 ﻿using Microsoft.EntityFrameworkCore;
-using MomentumCRM.domain.dtos;
 using MomentumCRM.domain.entities;
 using MomentumCRM.domain.enums;
 using MomentumCRM.infrastructure.data;
@@ -31,24 +30,6 @@ namespace MomentumCRM.infrastructure.repositories
 
             return query
                 .OrderBy(c => c.Name)
-                .ToList();
-        }
-
-        // For the customer dropdown on the interaction screens.
-        // Feedback and complaints come from customers only, so Prospects are left out for them.
-        public List<CustomerOptionDto> GetOptions(bool includeProspects, int? branchId)
-        {
-            IQueryable<Customer> query = _ctx.Customers.AsNoTracking().Where(c => !c.IsArchived);
-
-            if (!includeProspects)
-                query = query.Where(c => c.Status != CustomerStatus.Prospect);
-
-            if (branchId != null)
-                query = query.Where(c => c.BranchId == branchId);
-
-            return query
-                .OrderBy(c => c.Name)
-                .Select(c => new CustomerOptionDto { Id = c.CustomerId, Name = c.Name })
                 .ToList();
         }
 

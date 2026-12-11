@@ -29,5 +29,16 @@ namespace MomentumCRM.domain.entities
         public RetainerTier? Tier { get; set; }
 
         public Promotion? Promotion { get; set; }
+
+        // Screen-only fields, filled in by the API. Not saved (ignored in TenantCrmDbContext).
+        public string? CustomerName { get; set; }
+
+        public string? TierName { get; set; }
+
+        public decimal MonthlyFee { get; set; }
+
+        public string? PromotionName { get; set; }
+
+        public decimal? PercentOff { get; set; }
     }
 }

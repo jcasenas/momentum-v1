@@ -1,10 +1,10 @@
-﻿using MomentumCRM.Models;
+﻿using MomentumCRM.domain.entities;
+using MomentumCRM.Models;
 using MomentumCRM.Services;
 using MomentumCRM.UIComponents;
 using System;
 using System.Collections.Generic;
 using System.Threading.Tasks;
-using System.Xml.Linq;
 
 namespace MomentumCRM.Forms
 {
@@ -12,11 +12,11 @@ namespace MomentumCRM.Forms
     {
         private readonly PromotionClient _client;
         private readonly AgreementClient _agreements;
-        private readonly PromotionDto _existing;
+        private readonly Promotion _existing;
 
         public PromotionDialog() : this(null, null, null) { } // Designer-only
 
-        public PromotionDialog(PromotionClient client, AgreementClient agreements, PromotionDto existing)
+        public PromotionDialog(PromotionClient client, AgreementClient agreements, Promotion existing)
             : base(existing == null ? "Add promotion" : "Edit promotion")
         {
             InitializeComponent();
@@ -41,8 +41,8 @@ namespace MomentumCRM.Forms
             var tiers = await _agreements.TiersAsync(false);
             if (!tiers.Success) ShowError(tiers.Error);
 
-            var list = new List<TierDto> { new TierDto { RetainerTierId = 0, Name = "All tiers" } };
-            list.AddRange(tiers.Data ?? new List<TierDto>());
+            var list = new List<RetainerTier> { new RetainerTier { RetainerTierId = 0, Name = "All tiers" } };
+            list.AddRange(tiers.Data ?? new List<RetainerTier>());
             cboTier.DataSource = list;
 
             if (_existing != null && _existing.RetainerTierId.HasValue)
@@ -51,8 +51,11 @@ namespace MomentumCRM.Forms
 
         protected override async Task<string> SaveAsync()
         {
+            // The server would answer a blank name with a generic message, so check it here
+            if (string.IsNullOrWhiteSpace(txtName.Text)) return "Promotion name is required.";
+
             int tierId = cboTier.SelectedValue is int ? (int)cboTier.SelectedValue : 0;
-            var x = new PromotionDto
+            var x = new Promotion
             {
                 PromotionId = _existing != null ? _existing.PromotionId : 0,
                 Name = txtName.Text.Trim(),

@@ -244,8 +244,6 @@
     <Compile Include="Shared\Helpers\Theme.cs" />
     <Compile Include="UserManagement\AgencyDto.cs" />
     <Compile Include="BranchManagement\BranchDto.cs" />
-    <Compile Include="RetainerAndContractManagement\ContractDto.cs" />
-    <Compile Include="CustomerManagement\CustomerOption.cs" />
     <Compile Include="BIDashboard\DashboardDto.cs" />
     <Compile Include="Shared\ErrorResponse.cs" />
     <Compile Include="SubscriptionAndTerms\FeaturesDto.cs" />
@@ -258,14 +256,10 @@
     <Compile Include="SubscriptionAndTerms\PlatformDto.cs" />
     <Compile Include="SubscriptionAndTerms\PlatformSubscriptionDto.cs" />
     <Compile Include="UserManagement\ProfileDto.cs" />
-    <Compile Include="PromotionManagement\PromotionDto.cs" />
     <Compile Include="ReportGeneration\ReportDto.cs" />
-    <Compile Include="RetainerAndContractManagement\RetainerDto.cs" />
-    <Compile Include="RetainerAndContractManagement\RetainerOptionDto.cs" />
     <Compile Include="SubscriptionAndTerms\SubscriptionDto.cs" />
     <Compile Include="Shared\SyncStatusDto.cs" />
     <Compile Include="SubscriptionAndTerms\TermsDto.cs" />
-    <Compile Include="RetainerAndContractManagement\TierDto.cs" />
     <Compile Include="UserManagement\UserDto.cs" />
     <Compile Include="UserManagement\UserSession.cs" />
     <Compile Include="Program.cs" />

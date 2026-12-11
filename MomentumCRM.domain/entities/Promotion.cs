@@ -22,5 +22,14 @@ namespace MomentumCRM.domain.entities
         public bool IsActive { get; set; } = true;
 
         public RetainerTier? Tier { get; set; }
+
+        // Screen-only field, filled in by the API (null = every tier). Not saved (ignored in TenantCrmDbContext).
+        public string? TierName { get; set; }
+
+        // So a ComboBox shows "Summer Bundle (10% off)". Id 0 is the "(no promotion)" row.
+        public override string ToString()
+        {
+            return PromotionId == 0 ? Name : Name + " (" + PercentOff.ToString("0.##") + "% off)";
+        }
     }
 }

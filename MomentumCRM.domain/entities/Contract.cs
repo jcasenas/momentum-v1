@@ -23,5 +23,8 @@ namespace MomentumCRM.domain.entities
         public bool IsArchived { get; set; }      // archived contracts are hidden, never deleted
 
         public Customer? Customer { get; set; }
+
+        // Screen-only field, filled in by the API. Not saved (ignored in TenantCrmDbContext).
+        public string? CustomerName { get; set; }
     }
 }

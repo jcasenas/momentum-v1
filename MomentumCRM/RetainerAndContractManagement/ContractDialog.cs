@@ -1,6 +1,9 @@
 ﻿using System;
 using System.Collections.Generic;
+using System.Linq;
 using System.Threading.Tasks;
+using MomentumCRM.domain.entities;
+using MomentumCRM.domain.enums;
 using MomentumCRM.Models;
 using MomentumCRM.Services;
 using MomentumCRM.UIComponents;
@@ -11,11 +14,11 @@ namespace MomentumCRM.Forms
     {
         private readonly AgreementClient _client;
         private readonly CustomerClient _customers;
-        private readonly ContractDto _existing;
+        private readonly Contract _existing;
 
         public ContractDialog() : this(null, null, null) { } // Designer-only
 
-        public ContractDialog(AgreementClient client, CustomerClient customers, ContractDto existing)
+        public ContractDialog(AgreementClient client, CustomerClient customers, Contract existing)
             : base(existing == null ? "Add contract" : "Edit contract")
         {
             InitializeComponent();
@@ -34,28 +37,32 @@ namespace MomentumCRM.Forms
 
         protected override async Task LoadAsync()
         {
-            var customers = await _customers.OptionsAsync(false);
+            // Prospects can't have a contract, so they are left out
+            var customers = await _customers.ListAsync(null);
             if (!customers.Success) ShowError(customers.Error);
-            cboCustomer.DataSource = customers.Data ?? new List<CustomerOption>();
+            cboCustomer.DataSource = (customers.Data ?? new List<Customer>())
+                .Where(c => c.Status != CustomerStatus.Prospect)
+                .OrderBy(c => c.Name)
+                .ToList();
 
             if (_existing != null)
             {
                 cboCustomer.SelectedValue = _existing.CustomerId;
                 dtpSigned.Value = _existing.SignedDate;
                 dtpExpiry.Value = _existing.ExpiryDate;
-                cboStatus.SelectedItem = _existing.Status;
+                cboStatus.SelectedItem = _existing.Status.ToString();
             }
         }
 
         protected override async Task<string> SaveAsync()
         {
-            var x = new ContractDto
+            var x = new Contract
             {
                 ContractId = _existing != null ? _existing.ContractId : 0,
                 CustomerId = cboCustomer.SelectedValue is int ? (int)cboCustomer.SelectedValue : 0,
                 SignedDate = dtpSigned.Value.Date,
                 ExpiryDate = dtpExpiry.Value.Date,
-                Status = cboStatus.SelectedItem as string
+                Status = (ContractStatus)Enum.Parse(typeof(ContractStatus), (cboStatus.SelectedItem as string) ?? "Active")
             };
 
             if (_existing == null)

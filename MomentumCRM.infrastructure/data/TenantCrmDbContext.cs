@@ -253,6 +253,9 @@ namespace MomentumCRM.infrastructure.data
             {
                 entity.HasKey(x => x.PromotionId);
 
+                // screen-only display field, filled in by the API
+                entity.Ignore(x => x.TierName);
+
                 entity.Property(x => x.Name)
                     .HasMaxLength(100)
                     .IsRequired();
@@ -281,6 +284,13 @@ namespace MomentumCRM.infrastructure.data
             builder.Entity<Retainer>(entity =>
             {
                 entity.HasKey(x => x.RetainerId);
+
+                // screen-only display fields, filled in by the API
+                entity.Ignore(x => x.CustomerName);
+                entity.Ignore(x => x.TierName);
+                entity.Ignore(x => x.MonthlyFee);
+                entity.Ignore(x => x.PromotionName);
+                entity.Ignore(x => x.PercentOff);
 
                 entity.Property(x => x.Status)
                     .HasConversion<string>()
@@ -319,6 +329,9 @@ namespace MomentumCRM.infrastructure.data
             builder.Entity<Contract>(entity =>
             {
                 entity.HasKey(x => x.ContractId);
+
+                // screen-only display fields, filled in by the API
+                entity.Ignore(x => x.CustomerName);
 
                 entity.Property(x => x.Status)
                     .HasConversion<string>()

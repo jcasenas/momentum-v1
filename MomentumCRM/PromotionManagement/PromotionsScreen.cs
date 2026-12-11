@@ -5,6 +5,7 @@ using System.Drawing;
 using System.Linq;
 using System.Threading.Tasks;
 using System.Windows.Forms;
+using MomentumCRM.domain.entities;
 using MomentumCRM.Forms;
 using MomentumCRM.Helpers;
 using MomentumCRM.Models;
@@ -19,8 +20,8 @@ namespace MomentumCRM.UserControls
 
         private PromotionClient _client;
         private AgreementClient _agreements;
-        private List<PromotionDto> _all = new List<PromotionDto>();
-        private List<PromotionDto> _shown = new List<PromotionDto>();
+        private List<Promotion> _all = new List<Promotion>();
+        private List<Promotion> _shown = new List<Promotion>();
 
         public PromotionsScreen()
         {
@@ -87,7 +88,7 @@ namespace MomentumCRM.UserControls
             if (!IsAlive) return;
             if (!result.Success) ShowError(result.Error, "Promotions");
 
-            _all = result.Data ?? new List<PromotionDto>();
+            _all = result.Data ?? new List<Promotion>();
             ApplyFilter();
         }
 
@@ -142,7 +143,7 @@ namespace MomentumCRM.UserControls
             }
 
             if (e.RowIndex >= _shown.Count) return;
-            PromotionDto item = _shown[e.RowIndex];
+            Promotion item = _shown[e.RowIndex];
 
             using (var back = new SolidBrush(grid.Rows[e.RowIndex].Selected ? Theme.Frost : Color.White))
                 g.FillRectangle(back, cell);
@@ -228,7 +229,7 @@ namespace MomentumCRM.UserControls
             if (e.RowIndex < 0 || e.RowIndex >= _shown.Count) return;
 
             string column = grid.Columns[e.ColumnIndex].Name;
-            PromotionDto item = _shown[e.RowIndex];
+            Promotion item = _shown[e.RowIndex];
 
             if (column == "active" && IsOverToggle(e.ColumnIndex, e.RowIndex, e.X, e.Y))
             {
@@ -244,7 +245,7 @@ namespace MomentumCRM.UserControls
             }
         }
 
-        private async Task OpenDialogAsync(PromotionDto existing)
+        private async Task OpenDialogAsync(Promotion existing)
         {
             using (var dialog = new PromotionDialog(_client, _agreements, existing))
             {
@@ -253,7 +254,7 @@ namespace MomentumCRM.UserControls
             }
         }
 
-        private async Task DeleteAsync(PromotionDto item)
+        private async Task DeleteAsync(Promotion item)
         {
             string question = "Delete \"" + item.Name + "\"? This cannot be undone.";
             if (MessageBox.Show(question, "Delete promotion", MessageBoxButtons.YesNo) != DialogResult.Yes)

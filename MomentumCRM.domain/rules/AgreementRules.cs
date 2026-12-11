@@ -1,6 +1,6 @@
 ﻿using System;
 using System.Collections.Generic;
-using MomentumCRM.domain.dtos;
+using MomentumCRM.domain.entities;
 using MomentumCRM.domain.enums;
 
 namespace MomentumCRM.domain.rules
@@ -8,7 +8,7 @@ namespace MomentumCRM.domain.rules
     // Validation for tiers, retainers and contracts. The API runs it before saving.
     public static class AgreementRules
     {
-        public static List<string> ValidateTier(TierDto x)
+        public static List<string> ValidateTier(RetainerTier x)
         {
             var errors = new List<string>();
 
@@ -26,25 +26,7 @@ namespace MomentumCRM.domain.rules
             return errors;
         }
 
-        public static List<string> ValidatePromotion(PromotionDto x)
-        {
-            var errors = new List<string>();
-
-            if (string.IsNullOrWhiteSpace(x.Name))
-                errors.Add("Promotion name is required.");
-            else if (x.Name.Trim().Length > 100)
-                errors.Add("Promotion name must be 100 characters or less.");
-
-            if (x.PercentOff <= 0 || x.PercentOff > 100)
-                errors.Add("Percent off must be more than 0 and at most 100.");
-
-            if (x.StartDate.Year < 2000) errors.Add("Enter a start date.");
-            if (x.EndDate.Date < x.StartDate.Date) errors.Add("The end date can't be before the start date.");
-
-            return errors;
-        }
-
-        public static List<string> ValidateRetainer(RetainerDto x)
+        public static List<string> ValidateRetainer(Retainer x)
         {
             var errors = new List<string>();
 
@@ -61,7 +43,7 @@ namespace MomentumCRM.domain.rules
             return errors;
         }
 
-        public static List<string> ValidateContract(ContractDto x)
+        public static List<string> ValidateContract(Contract x)
         {
             var errors = new List<string>();
 

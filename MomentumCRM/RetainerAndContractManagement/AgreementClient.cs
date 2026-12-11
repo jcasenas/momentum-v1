@@ -1,5 +1,6 @@
 ﻿using System.Collections.Generic;
 using System.Threading.Tasks;
+using MomentumCRM.domain.entities;
 using MomentumCRM.Models;
 
 namespace MomentumCRM.Services
@@ -20,17 +21,17 @@ namespace MomentumCRM.Services
         }
 
         // ---------- tiers ----------
-        public Task<ApiResponse<List<TierDto>>> TiersAsync(bool activeOnly, bool archived = false)
+        public Task<ApiResponse<List<RetainerTier>>> TiersAsync(bool activeOnly, bool archived = false)
         {
-            return _api.GetAsync<List<TierDto>>("api/tiers?activeOnly=" + (activeOnly ? "true" : "false") + "&archived=" + (archived ? "true" : "false"));
+            return _api.GetAsync<List<RetainerTier>>("api/tiers?activeOnly=" + (activeOnly ? "true" : "false") + "&archived=" + (archived ? "true" : "false"));
         }
 
-        public Task<ApiResponse<int>> AddTierAsync(TierDto x)
+        public Task<ApiResponse<int>> AddTierAsync(RetainerTier x)
         {
             return _api.PostAsync<int>("api/tiers", x);
         }
 
-        public Task<ApiResponse<object>> UpdateTierAsync(TierDto x)
+        public Task<ApiResponse<object>> UpdateTierAsync(RetainerTier x)
         {
             return _api.PutAsync("api/tiers/" + x.RetainerTierId, x);
         }
@@ -42,17 +43,17 @@ namespace MomentumCRM.Services
         }
 
         // ---------- retainers ----------
-        public Task<ApiResponse<List<RetainerDto>>> RetainersAsync(int? branchId, bool archived = false)
+        public Task<ApiResponse<List<Retainer>>> RetainersAsync(int? branchId, bool archived = false)
         {
-            return _api.GetAsync<List<RetainerDto>>("api/retainers" + Branch(branchId, archived));
+            return _api.GetAsync<List<Retainer>>("api/retainers" + Branch(branchId, archived));
         }
 
-        public Task<ApiResponse<int>> AddRetainerAsync(RetainerDto x)
+        public Task<ApiResponse<int>> AddRetainerAsync(Retainer x)
         {
             return _api.PostAsync<int>("api/retainers", x);
         }
 
-        public Task<ApiResponse<object>> UpdateRetainerAsync(RetainerDto x)
+        public Task<ApiResponse<object>> UpdateRetainerAsync(Retainer x)
         {
             return _api.PutAsync("api/retainers/" + x.RetainerId, x);
         }
@@ -63,17 +64,17 @@ namespace MomentumCRM.Services
         }
 
         // ---------- contracts ----------
-        public Task<ApiResponse<List<ContractDto>>> ContractsAsync(int? branchId, bool archived = false)
+        public Task<ApiResponse<List<Contract>>> ContractsAsync(int? branchId, bool archived = false)
         {
-            return _api.GetAsync<List<ContractDto>>("api/contracts" + Branch(branchId, archived));
+            return _api.GetAsync<List<Contract>>("api/contracts" + Branch(branchId, archived));
         }
 
-        public Task<ApiResponse<int>> AddContractAsync(ContractDto x)
+        public Task<ApiResponse<int>> AddContractAsync(Contract x)
         {
             return _api.PostAsync<int>("api/contracts", x);
         }
 
-        public Task<ApiResponse<object>> UpdateContractAsync(ContractDto x)
+        public Task<ApiResponse<object>> UpdateContractAsync(Contract x)
         {
             return _api.PutAsync("api/contracts/" + x.ContractId, x);
         }

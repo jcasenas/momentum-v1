@@ -19,7 +19,7 @@
             this.cboCustomer.DropDownStyle = System.Windows.Forms.ComboBoxStyle.DropDownList;
             this.cboCustomer.Width = 384;
             this.cboCustomer.DisplayMember = "Name";
-            this.cboCustomer.ValueMember = "Id";
+            this.cboCustomer.ValueMember = "CustomerId";
             this.AddField("Customer", this.cboCustomer);
 
             // dtpSigned

@@ -2,6 +2,8 @@
 using System.Collections.Generic;
 using System.Linq;
 using System.Threading.Tasks;
+using MomentumCRM.domain.entities;
+using MomentumCRM.domain.enums;
 using MomentumCRM.Helpers;
 using MomentumCRM.Models;
 using MomentumCRM.Services;
@@ -13,14 +15,14 @@ namespace MomentumCRM.Forms
     {
         private readonly AgreementClient _client;
         private readonly PromotionClient _promotionClient = new PromotionClient(App.Api);
-        private List<PromotionDto> _promotions = new List<PromotionDto>();
+        private List<Promotion> _promotions = new List<Promotion>();
         private bool _loading;
         private readonly CustomerClient _customers;
-        private readonly RetainerDto _existing;
+        private readonly Retainer _existing;
 
         public RetainerDialog() : this(null, null, null) { } // Designer-only
 
-        public RetainerDialog(AgreementClient client, CustomerClient customers, RetainerDto existing)
+        public RetainerDialog(AgreementClient client, CustomerClient customers, Retainer existing)
             : base(existing == null ? "Add retainer" : "Edit retainer")
         {
             InitializeComponent();
@@ -37,7 +39,7 @@ namespace MomentumCRM.Forms
 
         private int? SelectedPromotionId()
         {
-            var p = cboPromotion.SelectedItem as PromotionDto;
+            var p = cboPromotion.SelectedItem as Promotion;
             return p != null && p.PromotionId != 0 ? p.PromotionId : (int?)null;
         }
 
@@ -47,7 +49,7 @@ namespace MomentumCRM.Forms
             DateTime start = dtpStart.Value.Date;
             int currentId = _existing != null && _existing.PromotionId.HasValue ? _existing.PromotionId.Value : 0;
 
-            var options = new List<PromotionDto> { new PromotionDto { PromotionId = 0, Name = "(no promotion)" } };
+            var options = new List<Promotion> { new Promotion { PromotionId = 0, Name = "(no promotion)" } };
             options.AddRange(_promotions.Where(p =>
                 p.PromotionId == currentId
                 || (p.IsActive
@@ -56,21 +58,24 @@ namespace MomentumCRM.Forms
 
             cboPromotion.Items.Clear();
             cboPromotion.Items.AddRange(options.ToArray());
-            PromotionDto pick = selectId.HasValue ? options.FirstOrDefault(p => p.PromotionId == selectId.Value) : null;
+            Promotion pick = selectId.HasValue ? options.FirstOrDefault(p => p.PromotionId == selectId.Value) : null;
             cboPromotion.SelectedItem = pick ?? options[0];
         }
 
         protected override async Task LoadAsync()
         {
             _loading = true;
-            var customers = await _customers.OptionsAsync(false);
+            var customers = await _customers.ListAsync(null);
             if (!customers.Success) ShowError(customers.Error);
-            cboCustomer.DataSource = customers.Data ?? new List<CustomerOption>();
+            cboCustomer.DataSource = (customers.Data ?? new List<Customer>())
+                .Where(c => c.Status != CustomerStatus.Prospect)
+                .OrderBy(c => c.Name)
+                .ToList();
 
             var tiers = await _client.TiersAsync(false);
             if (!tiers.Success) ShowError(tiers.Error);
             int currentTier = _existing != null ? _existing.RetainerTierId : 0;
-            cboTier.DataSource = (tiers.Data ?? new List<TierDto>())
+            cboTier.DataSource = (tiers.Data ?? new List<RetainerTier>())
                 .Where(t => t.IsActive || t.RetainerTierId == currentTier)
                 .ToList();
 
@@ -84,12 +89,12 @@ namespace MomentumCRM.Forms
                     dtpEnd.Value = _existing.EndDate.Value;
                     dtpEnd.Checked = true;
                 }
-                cboStatus.SelectedItem = _existing.Status;
+                cboStatus.SelectedItem = _existing.Status.ToString();
             }
 
             var promotions = await _promotionClient.ListAsync(false);
             if (!promotions.Success) ShowError(promotions.Error);
-            _promotions = promotions.Data ?? new List<PromotionDto>();
+            _promotions = promotions.Data ?? new List<Promotion>();
 
             _loading = false;
             FillPromotions(_existing != null ? _existing.PromotionId : null);
@@ -97,7 +102,7 @@ namespace MomentumCRM.Forms
 
         protected override async Task<string> SaveAsync()
         {
-            var x = new RetainerDto
+            var x = new Retainer
             {
                 RetainerId = _existing != null ? _existing.RetainerId : 0,
                 CustomerId = cboCustomer.SelectedValue is int ? (int)cboCustomer.SelectedValue : 0,
@@ -105,7 +110,7 @@ namespace MomentumCRM.Forms
                 PromotionId = SelectedPromotionId(),
                 StartDate = dtpStart.Value.Date,
                 EndDate = dtpEnd.Checked ? (DateTime?)dtpEnd.Value.Date : null,
-                Status = cboStatus.SelectedItem as string
+                Status = (RetainerStatus)Enum.Parse(typeof(RetainerStatus), (cboStatus.SelectedItem as string) ?? "Active")
             };
 
             // The end date vs contract expiry check is done by the API; its message shows under the fields
