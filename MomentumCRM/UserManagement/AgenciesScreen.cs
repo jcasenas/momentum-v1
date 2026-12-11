@@ -5,6 +5,7 @@ using System.Drawing;
 using System.Linq;
 using System.Threading.Tasks;
 using System.Windows.Forms;
+using MomentumCRM.domain.entities;
 using MomentumCRM.Forms;
 using MomentumCRM.Helpers;
 using MomentumCRM.Models;
@@ -20,8 +21,8 @@ namespace MomentumCRM.UserControls
 
         private AgencyClient _client;
         private PagerBar _pager;
-        private List<AgencyDto> _all = new List<AgencyDto>();
-        private List<AgencyDto> _shown = new List<AgencyDto>();
+        private List<Company> _all = new List<Company>();
+        private List<Company> _shown = new List<Company>();
 
         public AgenciesScreen()
         {
@@ -57,7 +58,7 @@ namespace MomentumCRM.UserControls
             var result = await _client.ListAsync();
             if (!IsLatest(id)) return;
             if (!result.Success) ShowError(result.Error, "Agencies");
-            _all = result.Data ?? new List<AgencyDto>();
+            _all = result.Data ?? new List<Company>();
             ApplyFilter();
         }
 
@@ -69,8 +70,8 @@ namespace MomentumCRM.UserControls
 
             var filtered = _all
                 .Where(x => term == ""
-                    || x.Name.IndexOf(term, StringComparison.OrdinalIgnoreCase) >= 0
-                    || x.Code.IndexOf(term, StringComparison.OrdinalIgnoreCase) >= 0)
+                    || x.CompanyName.IndexOf(term, StringComparison.OrdinalIgnoreCase) >= 0
+                    || x.CompanyCode.IndexOf(term, StringComparison.OrdinalIgnoreCase) >= 0)
                 .Where(x => status == null || (x.IsActive ? "Active" : "Suspended") == status)
                 .ToList();
             _shown = _pager.Slice(filtered);
@@ -102,7 +103,7 @@ namespace MomentumCRM.UserControls
             }
 
             if (e.RowIndex >= _shown.Count) return;
-            AgencyDto x = _shown[e.RowIndex];
+            Company x = _shown[e.RowIndex];
 
             using (var back = new SolidBrush(grid.Rows[e.RowIndex].Selected ? Theme.Frost : Color.White))
                 g.FillRectangle(back, cell);
@@ -114,11 +115,11 @@ namespace MomentumCRM.UserControls
 
             if (column == "agency")
             {
-                Painter.DrawAvatar(g, new Rectangle(cell.X + 16, cell.Y + (cell.Height - 34) / 2, 34, 34), x.Name);
+                Painter.DrawAvatar(g, new Rectangle(cell.X + 16, cell.Y + (cell.Height - 34) / 2, 34, 34), x.CompanyName);
                 var top = new Rectangle(cell.X + 60, cell.Y + 10, cell.Width - 66, 20);
                 var bottom = new Rectangle(cell.X + 60, cell.Y + 30, cell.Width - 66, 18);
-                Painter.DrawText(g, x.Name, F.M(10.5f), Theme.InkBlue, top, StringAlignment.Near, StringAlignment.Center);
-                Painter.DrawText(g, "AGY-" + x.Code + " - " + PhoneFormats.For(x.Country).Name, F.R(8.5f), Theme.StormBlue, bottom, StringAlignment.Near, StringAlignment.Center);
+                Painter.DrawText(g, x.CompanyName, F.M(10.5f), Theme.InkBlue, top, StringAlignment.Near, StringAlignment.Center);
+                Painter.DrawText(g, "AGY-" + x.CompanyCode + " - " + PhoneFormats.For(x.Country).Name, F.R(8.5f), Theme.StormBlue, bottom, StringAlignment.Near, StringAlignment.Center);
             }
             else if (column == "plan")
             {
@@ -201,7 +202,7 @@ namespace MomentumCRM.UserControls
         {
             if (!HitButton(e.ColumnIndex, e.RowIndex, e.X, e.Y)) return;
 
-            AgencyDto item = _shown[e.RowIndex];
+            Company item = _shown[e.RowIndex];
 
             if (IsOverView(e.ColumnIndex, e.RowIndex, e.X, e.Y))
             {
@@ -217,7 +218,7 @@ namespace MomentumCRM.UserControls
 
             if (item.IsActive)
             {
-                string question = "Suspend " + item.Name + "? Nobody in that agency will be able to log in until you activate it again.";
+                string question = "Suspend " + item.CompanyName + "? Nobody in that agency will be able to log in until you activate it again.";
                 if (MessageBox.Show(FindForm(), question, "Suspend agency", MessageBoxButtons.YesNo, MessageBoxIcon.Warning, MessageBoxDefaultButton.Button2) != DialogResult.Yes) return;
             }
 
@@ -231,7 +232,7 @@ namespace MomentumCRM.UserControls
             await LoadAsync();
         }
 
-        private void ViewAgency(AgencyDto x)
+        private void ViewAgency(Company x)
         {
             string users = x.UsersUsed.HasValue ? x.UsersUsed.Value + " of " + x.MaxUsers : "Not available";
             string branches = x.MaxBranches == 0 ? "Not included in plan"
@@ -241,8 +242,8 @@ namespace MomentumCRM.UserControls
 
             var fields = new List<KeyValuePair<string, string>>
             {
-                new KeyValuePair<string, string>("Agency", x.Name),
-                new KeyValuePair<string, string>("Agency code", "AGY-" + x.Code),
+                new KeyValuePair<string, string>("Agency", x.CompanyName),
+                new KeyValuePair<string, string>("Agency code", "AGY-" + x.CompanyCode),
                 new KeyValuePair<string, string>("Country", PhoneFormats.For(x.Country).Name),
                 new KeyValuePair<string, string>("Status", x.IsActive ? "Active" : "Suspended"),
                 new KeyValuePair<string, string>("Plan", x.PlanName),
@@ -254,11 +255,11 @@ namespace MomentumCRM.UserControls
                 new KeyValuePair<string, string>("Created", x.CreatedAt.ToString("MMM d, yyyy"))
             };
 
-            using (var dialog = new ViewDialog(x.Name, fields))
+            using (var dialog = new ViewDialog(x.CompanyName, fields))
                 dialog.ShowDialog(FindForm());
         }
 
-        private async Task EditAsync(AgencyDto item)
+        private async Task EditAsync(Company item)
         {
             using (var dialog = new AgencyEditDialog(_client, item))
             {

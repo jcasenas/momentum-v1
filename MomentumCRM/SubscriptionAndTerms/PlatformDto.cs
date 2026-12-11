@@ -1,16 +1,5 @@
-﻿using System;
-
-namespace MomentumCRM.Models
+﻿namespace MomentumCRM.Models
 {
-    public class TermsVersionDto
-    {
-        public int Version { get; set; }
-        public string Title { get; set; }
-        public string Body { get; set; }
-        public DateTime PublishedAt { get; set; }
-        public int AcceptedCount { get; set; }
-    }
-
     // Source is text: "Settings file", "Saved in Master", "Shared template", "Missing"
     public class ConnectionDto
     {

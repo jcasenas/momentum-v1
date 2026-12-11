@@ -2,27 +2,6 @@
 
 namespace MomentumCRM.domain.dtos
 {
-    // One published version of the terms, for the Super Admin
-    public class TermsVersionDto
-    {
-        public int Version { get; set; }
-
-        public string Title { get; set; } = string.Empty;
-
-        public string Body { get; set; } = string.Empty;
-
-        public DateTime PublishedAt { get; set; }
-
-        public int AcceptedCount { get; set; }
-    }
-
-    public class PublishTermsRequest
-    {
-        public string Title { get; set; } = string.Empty;
-
-        public string Body { get; set; } = string.Empty;
-    }
-
     // Where an agency's database connection comes from. The connection string itself is never sent to the screen.
     public class ConnectionDto
     {

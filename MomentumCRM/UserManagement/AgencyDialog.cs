@@ -1,8 +1,8 @@
 ﻿using System.Collections.Generic;
 using System.Threading.Tasks;
 using System.Windows.Forms;
+using MomentumCRM.domain.entities;
 using MomentumCRM.Helpers;
-using MomentumCRM.Models;
 using MomentumCRM.Services;
 using MomentumCRM.UIComponents;
 
@@ -32,7 +32,7 @@ namespace MomentumCRM.Forms
             AddField("Agency name", txtName);
             AddField("Country", cboCountry);
             AddField("Plan", cboPlan);
-            AddField("Database connection string", txtConnection);
+            AddField("Database connection string (paste it from MonsterASP)", txtConnection);
             AddNote("No connection string? Enter the server and database name instead. The API then needs a shared template in its settings.");
             AddField("Database server", txtServer);
             AddField("Database name", txtDatabase);
@@ -50,7 +50,7 @@ namespace MomentumCRM.Forms
         {
             var plans = await _client.PlansAsync();
             if (!plans.Success) ShowError(plans.Error);
-            cboPlan.Items.AddRange((plans.Data ?? new List<PlanDto>()).ToArray());
+            cboPlan.Items.AddRange((plans.Data ?? new List<SubscriptionPlan>()).ToArray());
             if (cboPlan.Items.Count > 0) cboPlan.SelectedIndex = 0;
         }
 
@@ -58,10 +58,21 @@ namespace MomentumCRM.Forms
         {
             if (txtPassword.Text != txtConfirm.Text) return "The passwords don't match.";
 
-            var plan = cboPlan.SelectedItem as PlanDto;
+            var plan = cboPlan.SelectedItem as SubscriptionPlan;
             var country = cboCountry.SelectedItem as PhoneFormat;
-            var result = await _client.CreateAsync(txtCode.Text.Trim(), txtName.Text.Trim(), country != null ? country.Code : "", txtConnection.Text.Trim(),
-                txtServer.Text.Trim(), txtDatabase.Text.Trim(), plan != null ? plan.Id : 0, txtAdminName.Text.Trim(), txtPassword.Text);
+            var x = new Company
+            {
+                CompanyCode = txtCode.Text.Trim(),
+                CompanyName = txtName.Text.Trim(),
+                Country = country != null ? country.Code : "",
+                ConnectionString = txtConnection.Text.Trim(),
+                ServerName = txtServer.Text.Trim(),
+                DatabaseName = txtDatabase.Text.Trim(),
+                PlanId = plan != null ? plan.SubscriptionPlanId : 0,
+                AdminFullName = txtAdminName.Text.Trim(),
+                AdminPassword = txtPassword.Text
+            };
+            var result = await _client.CreateAsync(x);
             return result.Success ? null : result.Error;
         }
     }

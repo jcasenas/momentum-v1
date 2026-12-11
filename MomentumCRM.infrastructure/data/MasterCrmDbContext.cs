@@ -52,6 +52,20 @@ namespace MomentumCRM.infrastructure.data
             {
                 entity.HasKey(x => x.CompanyId);
 
+                entity.Ignore(x => x.ServerName);
+                entity.Ignore(x => x.DatabaseName);
+                entity.Ignore(x => x.PlanName);
+                entity.Ignore(x => x.MaxUsers);
+                entity.Ignore(x => x.MaxBranches);
+                entity.Ignore(x => x.SubscriptionStatus);
+                entity.Ignore(x => x.SubscriptionEnd);
+                entity.Ignore(x => x.UsersUsed);
+                entity.Ignore(x => x.BranchesUsed);
+                entity.Ignore(x => x.ConnectionString);
+                entity.Ignore(x => x.PlanId);
+                entity.Ignore(x => x.AdminFullName);
+                entity.Ignore(x => x.AdminPassword);
+
                 entity.Property(x => x.CompanyCode)
                 .HasMaxLength(50)
                 .IsRequired();
@@ -114,6 +128,8 @@ namespace MomentumCRM.infrastructure.data
             {
                 entity.HasKey(x => x.SubscriptionPlanId);
 
+                entity.Ignore(x => x.AgenciesUsing);
+
                 entity.Property(x => x.Name)
                     .HasMaxLength(50)
                     .IsRequired();
@@ -134,6 +150,17 @@ namespace MomentumCRM.infrastructure.data
             builder.Entity<CompanySubscription>(entity =>
             {
                 entity.HasKey(x => x.CompanySubscriptionId);
+
+                entity.Ignore(x => x.AgencyName);
+                entity.Ignore(x => x.AgencyCode);
+                entity.Ignore(x => x.PlanName);
+                entity.Ignore(x => x.MonthlyFee);
+                entity.Ignore(x => x.MaxUsers);
+                entity.Ignore(x => x.MaxBranches);
+                entity.Ignore(x => x.IsCurrent);
+                entity.Ignore(x => x.DaysLeft);
+                entity.Ignore(x => x.UsersUsed);
+                entity.Ignore(x => x.BranchesUsed);
 
                 entity.Property(x => x.Status)
                     .HasConversion<string>()
@@ -165,6 +192,9 @@ namespace MomentumCRM.infrastructure.data
             {
                 entity.HasKey(x => x.TermsVersionId);
 
+                entity.Ignore(x => x.AcceptedCount);
+                entity.Ignore(x => x.AcceptedByMe);
+
                 entity.Property(x => x.Title)
                     .HasMaxLength(150)
                     .IsRequired();
@@ -179,6 +209,12 @@ namespace MomentumCRM.infrastructure.data
             builder.Entity<TermsAcceptance>(entity =>
             {
                 entity.HasKey(x => x.TermsAcceptanceId);
+
+                entity.Ignore(x => x.EmployeeId);
+                entity.Ignore(x => x.FullName);
+                entity.Ignore(x => x.Username);
+                entity.Ignore(x => x.Role);
+                entity.Ignore(x => x.AcceptedVersion);
 
                 entity.Property(x => x.IdentityUserId)
                     .HasMaxLength(450)

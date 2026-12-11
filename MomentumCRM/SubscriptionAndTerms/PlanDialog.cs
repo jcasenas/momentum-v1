@@ -1,6 +1,6 @@
 ﻿using System.Threading.Tasks;
 using System.Windows.Forms;
-using MomentumCRM.Models;
+using MomentumCRM.domain.entities;
 using MomentumCRM.Services;
 using MomentumCRM.UIComponents;
 
@@ -9,7 +9,7 @@ namespace MomentumCRM.Forms
     public class PlanDialog : FormDialog
     {
         private readonly PlatformClient _client;
-        private readonly PlanDto _existing;
+        private readonly SubscriptionPlan _existing;
 
         private readonly TextBox txtName = new TextBox { MaxLength = 50, Width = 384 };
         private readonly NumericUpDown numFee = new NumericUpDown { DecimalPlaces = 2, Minimum = 0, Maximum = 99999999, Increment = 500, ThousandsSeparator = true, Width = 160 };
@@ -19,7 +19,7 @@ namespace MomentumCRM.Forms
         private readonly CheckBox chkBranching = new CheckBox { Text = "Agency can have branches", AutoSize = true };
         private readonly CheckBox chkActive = new CheckBox { Text = "Active (can be given to agencies)", Checked = true, AutoSize = true };
 
-        public PlanDialog(PlatformClient client, PlanDto existing) : base(existing == null ? "Add plan" : "Edit plan")
+        public PlanDialog(PlatformClient client, SubscriptionPlan existing) : base(existing == null ? "Add plan" : "Edit plan")
         {
             _client = client;
             _existing = existing;
@@ -54,9 +54,9 @@ namespace MomentumCRM.Forms
 
         protected override async Task<string> SaveAsync()
         {
-            var x = new PlanDto
+            var x = new SubscriptionPlan
             {
-                Id = _existing != null ? _existing.Id : 0,
+                SubscriptionPlanId = _existing != null ? _existing.SubscriptionPlanId : 0,
                 Name = txtName.Text.Trim(),
                 MonthlyFee = numFee.Value,
                 MaxUsers = (int)numUsers.Value,

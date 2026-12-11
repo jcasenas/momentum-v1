@@ -23,5 +23,26 @@ namespace MomentumCRM.domain.entities
         public Company? Company { get; set; }
 
         public SubscriptionPlan? Plan { get; set; }
+
+        // ---- Screen-only (ignored in MasterCrmDbContext, never saved) ----
+        public string? AgencyName { get; set; }
+
+        public string? AgencyCode { get; set; }
+
+        public string? PlanName { get; set; }
+
+        public decimal MonthlyFee { get; set; }
+
+        public int MaxUsers { get; set; }
+
+        public int MaxBranches { get; set; }
+
+        public bool IsCurrent { get; set; }
+
+        public int DaysLeft { get; set; }
+
+        public int UsersUsed { get; set; }           // only filled in on the agency's own current period
+
+        public int BranchesUsed { get; set; }
     }
 }

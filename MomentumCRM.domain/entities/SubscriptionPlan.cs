@@ -18,5 +18,15 @@
         public bool IsActive { get; set; } = true;    // off = can't be given to new agencies
 
         public bool IsArchived { get; set; }          // archived plans are hidden, never deleted
+
+        // Screen-only (ignored in MasterCrmDbContext, never saved): how many subscriptions use this plan
+        public int AgenciesUsing { get; set; }
+
+        // So a ComboBox shows "Multi-Branch (30 users, up to 5 branches, with BI)"
+        public override string ToString()
+        {
+            return Name + " (" + MaxUsers + " users, " + (MaxBranches == 0 ? "no branches" : "up to " + MaxBranches + " branches")
+                 + (HasBusinessIntelligence ? ", with BI" : ", no BI") + ")";
+        }
     }
 }

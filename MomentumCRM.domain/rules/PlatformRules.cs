@@ -1,12 +1,12 @@
 ﻿using System.Collections.Generic;
-using MomentumCRM.domain.dtos;
+using MomentumCRM.domain.entities;
 
 namespace MomentumCRM.domain.rules
 {
     // Validation for the Super Admin's screens
     public static class PlatformRules
     {
-        public static List<string> ValidatePlan(PlanDto x)
+        public static List<string> ValidatePlan(SubscriptionPlan x)
         {
             var errors = new List<string>();
 
@@ -27,7 +27,7 @@ namespace MomentumCRM.domain.rules
             return errors;
         }
 
-        public static List<string> ValidateTerms(PublishTermsRequest x)
+        public static List<string> ValidateTerms(TermsVersion x)
         {
             var errors = new List<string>();
 

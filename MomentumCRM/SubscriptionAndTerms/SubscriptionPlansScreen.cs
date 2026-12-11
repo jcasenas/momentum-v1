@@ -5,6 +5,7 @@ using System.Drawing;
 using System.Linq;
 using System.Threading.Tasks;
 using System.Windows.Forms;
+using MomentumCRM.domain.entities;
 using MomentumCRM.Forms;
 using MomentumCRM.Helpers;
 using MomentumCRM.Models;
@@ -20,9 +21,9 @@ namespace MomentumCRM.UserControls
 
         private PlatformClient _client;
         private PagerBar _pager;
-        private List<PlanDto> _plans = new List<PlanDto>();
-        private List<PlanDto> _archived;   // loaded when the Archived filter is first chosen
-        private List<PlanDto> _shown = new List<PlanDto>();
+        private List<SubscriptionPlan> _plans = new List<SubscriptionPlan>();
+        private List<SubscriptionPlan> _archived;   // loaded when the Archived filter is first chosen
+        private List<SubscriptionPlan> _shown = new List<SubscriptionPlan>();
 
         public SubscriptionPlansScreen()
         {
@@ -65,7 +66,7 @@ namespace MomentumCRM.UserControls
             var result = await _client.PlansAsync();
             if (!IsLatest(id)) return;
             if (!result.Success) ShowError(result.Error, "Subscription Plans");
-            _plans = result.Data ?? new List<PlanDto>();
+            _plans = result.Data ?? new List<SubscriptionPlan>();
             ApplyFilter();
         }
 
@@ -74,7 +75,7 @@ namespace MomentumCRM.UserControls
             var result = await _client.PlansAsync(true);
             if (!IsAlive) return;
             if (!result.Success) ShowError(result.Error, "Subscription Plans");
-            _archived = result.Data ?? new List<PlanDto>();
+            _archived = result.Data ?? new List<SubscriptionPlan>();
         }
 
         private async Task ReloadAsync()
@@ -93,7 +94,7 @@ namespace MomentumCRM.UserControls
         {
             if (!IsUsable(grid)) return;
             bool archivedView = IsArchivedView;
-            var source = archivedView ? (_archived ?? new List<PlanDto>()) : _plans;
+            var source = archivedView ? (_archived ?? new List<SubscriptionPlan>()) : _plans;
             string term = txtSearch.Text.Trim();
             string status = cboStatus.SelectedIndex > 0 && !archivedView ? cboStatus.SelectedItem as string : null;
 
@@ -138,7 +139,7 @@ namespace MomentumCRM.UserControls
             }
 
             if (e.RowIndex >= _shown.Count) return;
-            PlanDto x = _shown[e.RowIndex];
+            SubscriptionPlan x = _shown[e.RowIndex];
 
             using (var back = new SolidBrush(grid.Rows[e.RowIndex].Selected ? Theme.Frost : Color.White))
                 g.FillRectangle(back, cell);
@@ -217,12 +218,12 @@ namespace MomentumCRM.UserControls
             var action = HitTestAction(e.ColumnIndex, e.RowIndex, e.X, e.Y);
             if (action == ActionKind.None) return;
 
-            PlanDto item = _shown[e.RowIndex];
+            SubscriptionPlan item = _shown[e.RowIndex];
             if (action == ActionKind.Edit) await OpenDialogAsync(item);
             else await ArchiveAsync(item, action == ActionKind.Archive);
         }
 
-        private async Task OpenDialogAsync(PlanDto existing)
+        private async Task OpenDialogAsync(SubscriptionPlan existing)
         {
             using (var dialog = new PlanDialog(_client, existing))
             {
@@ -231,7 +232,7 @@ namespace MomentumCRM.UserControls
             }
         }
 
-        private async Task ArchiveAsync(PlanDto item, bool archive)
+        private async Task ArchiveAsync(SubscriptionPlan item, bool archive)
         {
             string verb = archive ? "Archive" : "Restore";
             string question = verb + " the plan \"" + item.Name + "\"?"
@@ -239,7 +240,7 @@ namespace MomentumCRM.UserControls
             if (MessageBox.Show(question, verb + " plan", MessageBoxButtons.YesNo) != DialogResult.Yes)
                 return;
 
-            var result = await _client.ArchivePlanAsync(item.Id, archive);
+            var result = await _client.ArchivePlanAsync(item.SubscriptionPlanId, archive);
             if (!IsAlive) return;
             if (!result.Success)
             {

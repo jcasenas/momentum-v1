@@ -5,6 +5,8 @@ using System.Drawing;
 using System.Linq;
 using System.Threading.Tasks;
 using System.Windows.Forms;
+using MomentumCRM.domain.entities;
+using MomentumCRM.domain.enums;
 using MomentumCRM.Forms;
 using MomentumCRM.Helpers;
 using MomentumCRM.Models;
@@ -29,8 +31,8 @@ namespace MomentumCRM.UserControls
         private PlatformClient _platform;
         private AgencyClient _agencies;
         private PagerBar _pager;
-        private List<PlatformSubscriptionDto> _all = new List<PlatformSubscriptionDto>();
-        private List<PlatformSubscriptionDto> _shown = new List<PlatformSubscriptionDto>();
+        private List<CompanySubscription> _all = new List<CompanySubscription>();
+        private List<CompanySubscription> _shown = new List<CompanySubscription>();
 
         public SubscriptionsScreen()
         {
@@ -65,14 +67,14 @@ namespace MomentumCRM.UserControls
         }
 
         // Only an agency's current period can be changed. Cancel is only offered while it is Active.
-        private List<RowAction> ActionsFor(PlatformSubscriptionDto x)
+        private List<RowAction> ActionsFor(CompanySubscription x)
         {
             var list = new List<RowAction>();
             if (!x.IsCurrent) return list;
 
             list.Add(new RowAction { Id = "Renew", Label = "Renew", Kind = ButtonKind.Primary, Width = 76 });
             list.Add(new RowAction { Id = "Plan", Label = "Change plan", Kind = ButtonKind.Outline, Width = 104 });
-            if (x.Status == "Active") list.Add(new RowAction { Id = "Cancel", Label = "Cancel", Kind = ButtonKind.Danger, Width = 70 });
+            if (x.Status == SubscriptionStatus.Active) list.Add(new RowAction { Id = "Cancel", Label = "Cancel", Kind = ButtonKind.Danger, Width = 70 });
             return list;
         }
 
@@ -124,7 +126,7 @@ namespace MomentumCRM.UserControls
             }
 
             if (e.RowIndex >= _shown.Count) return;
-            PlatformSubscriptionDto x = _shown[e.RowIndex];
+            CompanySubscription x = _shown[e.RowIndex];
 
             using (var back = new SolidBrush(grid.Rows[e.RowIndex].Selected ? Theme.Frost : Color.White))
                 g.FillRectangle(back, cell);
@@ -133,7 +135,7 @@ namespace MomentumCRM.UserControls
 
             string column = grid.Columns[e.ColumnIndex].Name;
             var text = new Rectangle(cell.X + 16, cell.Y, cell.Width - 20, cell.Height);
-            bool active = x.Status == "Active";
+            bool active = x.Status == SubscriptionStatus.Active;
             bool past = active && x.DaysLeft < 0;
             bool soon = active && !past && x.DaysLeft <= 30;
 
@@ -160,8 +162,8 @@ namespace MomentumCRM.UserControls
                 else
                 {
                     Color back, fore;
-                    Painter.SimpleStatusColors(x.Status, out back, out fore);
-                    Painter.DrawBadge(g, cell, x.Status, back, fore);
+                    Painter.SimpleStatusColors(x.Status.ToString(), out back, out fore);
+                    Painter.DrawBadge(g, cell, x.Status.ToString(), back, fore);
                 }
             }
             else if (column == "actions")
@@ -182,7 +184,7 @@ namespace MomentumCRM.UserControls
             RowAction action = HitTest(e.ColumnIndex, e.RowIndex, e.X, e.Y);
             if (action == null) return;
 
-            PlatformSubscriptionDto item = _shown[e.RowIndex];
+            CompanySubscription item = _shown[e.RowIndex];
             if (action.Id == "Renew") await RenewAsync(item);
             else if (action.Id == "Plan") await ChangePlanAsync(item);
             else await CancelAsync(item);
@@ -196,7 +198,7 @@ namespace MomentumCRM.UserControls
             if (!IsLatest(id)) return;
 
             if (!result.Success) ShowError(result.Error, "Subscriptions");
-            _all = result.Data ?? new List<PlatformSubscriptionDto>();
+            _all = result.Data ?? new List<CompanySubscription>();
             ApplyFilter();
         }
 
@@ -222,7 +224,7 @@ namespace MomentumCRM.UserControls
                 .Where(x => term == ""
                     || (x.AgencyName != null && x.AgencyName.IndexOf(term, StringComparison.OrdinalIgnoreCase) >= 0)
                     || (x.PlanName != null && x.PlanName.IndexOf(term, StringComparison.OrdinalIgnoreCase) >= 0))
-                .Where(x => status == null || x.Status == status)
+                .Where(x => status == null || x.Status.ToString() == status)
                 .ToList();
             _shown = _pager.Slice(filtered);
 
@@ -235,13 +237,13 @@ namespace MomentumCRM.UserControls
         }
 
         // ---------- actions ----------
-        private async Task RenewAsync(PlatformSubscriptionDto item)
+        private async Task RenewAsync(CompanySubscription item)
         {
             DateTime from = item.EndDate.Date > DateTime.Today ? item.EndDate.Date : DateTime.Today;
             string question = "Renew " + item.AgencyName + " until " + from.AddYears(1).ToString("MMM d, yyyy") + "?";
             if (MessageBox.Show(FindForm(), question, "Renew subscription", MessageBoxButtons.YesNo) != DialogResult.Yes) return;
 
-            var result = await _platform.RenewAsync(item.SubscriptionId);
+            var result = await _platform.RenewAsync(item.CompanySubscriptionId);
             if (!IsAlive) return;
             if (!result.Success)
             {
@@ -251,7 +253,7 @@ namespace MomentumCRM.UserControls
             await LoadAsync();
         }
 
-        private async Task ChangePlanAsync(PlatformSubscriptionDto item)
+        private async Task ChangePlanAsync(CompanySubscription item)
         {
             using (var dialog = new ChangePlanDialog(_agencies, _platform, item))
             {
@@ -259,12 +261,12 @@ namespace MomentumCRM.UserControls
             }
         }
 
-        private async Task CancelAsync(PlatformSubscriptionDto item)
+        private async Task CancelAsync(CompanySubscription item)
         {
             string question = "Cancel " + item.AgencyName + "'s subscription? Nobody in that agency will be able to log in until you renew it.";
             if (MessageBox.Show(FindForm(), question, "Cancel subscription", MessageBoxButtons.YesNo, MessageBoxIcon.Warning, MessageBoxDefaultButton.Button2) != DialogResult.Yes) return;
 
-            var result = await _platform.CancelSubscriptionAsync(item.SubscriptionId);
+            var result = await _platform.CancelSubscriptionAsync(item.CompanySubscriptionId);
             if (!IsAlive) return;
             if (!result.Success)
             {

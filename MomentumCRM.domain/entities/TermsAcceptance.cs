@@ -16,5 +16,16 @@ namespace MomentumCRM.domain.entities
         public DateTime AcceptedAt { get; set; } = DateTime.UtcNow;
 
         public TermsVersion? TermsVersion { get; set; }
+
+        // ---- Screen-only (ignored in MasterCrmDbContext, never saved). The Admin's "who accepted" list. ----
+        public int EmployeeId { get; set; }
+
+        public string? FullName { get; set; }
+
+        public string? Username { get; set; }
+
+        public string? Role { get; set; }
+
+        public int? AcceptedVersion { get; set; }    // null = this person has not accepted any version yet
     }
 }

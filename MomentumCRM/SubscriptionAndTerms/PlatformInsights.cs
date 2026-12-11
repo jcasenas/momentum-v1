@@ -1,6 +1,7 @@
 ﻿using System;
 using System.Collections.Generic;
 using System.Linq;
+using MomentumCRM.domain.entities;
 using MomentumCRM.Models;
 
 namespace MomentumCRM.Helpers
@@ -26,7 +27,7 @@ namespace MomentumCRM.Helpers
         }
 
         // Active subscriptions by plan, with the revenue each plan brings
-        public static ChartInsight Plans(List<PlatformSubscriptionDto> live)
+        public static ChartInsight Plans(List<CompanySubscription> live)
         {
             var x = new ChartInsight { Title = "Active agencies by plan", OpenPage = "Subscriptions", ValueHeader = "Agencies", TableTitle = "Active subscriptions" };
             x.TableColumns = new List<string> { "Agency", "Plan", "Monthly fee (PHP)", "Ends", "Days left" };
@@ -54,17 +55,17 @@ namespace MomentumCRM.Helpers
         }
 
         // How full each agency's user allowance is
-        public static ChartInsight Seats(List<AgencyDto> agencies)
+        public static ChartInsight Seats(List<Company> agencies)
         {
             var x = new ChartInsight { Title = "Seats used by each agency", OpenPage = "Agencies", ValueHeader = "Users", TableTitle = "Agencies and their seats" };
             x.TableColumns = new List<string> { "Agency", "Status", "Users used", "Users allowed", "Seats used" };
             x.TableRows = agencies.OrderByDescending(a => a.UsersUsed.HasValue && a.MaxUsers > 0 ? (double)a.UsersUsed.Value / a.MaxUsers : -1).Select(a => new List<string>
-                { a.Name ?? "", a.IsActive ? "Active" : "Suspended", a.UsersUsed.HasValue ? a.UsersUsed.Value.ToString() : "n/a",
+                { a.CompanyName ?? "", a.IsActive ? "Active" : "Suspended", a.UsersUsed.HasValue ? a.UsersUsed.Value.ToString() : "n/a",
                   a.MaxUsers > 0 ? a.MaxUsers.ToString() : "n/a", a.UsersUsed.HasValue && a.MaxUsers > 0 ? Pct(a.UsersUsed.Value, a.MaxUsers) : "n/a" }).ToList();
             var used = agencies.Where(a => a.UsersUsed.HasValue && a.MaxUsers > 0)
                                .OrderByDescending(a => (double)a.UsersUsed.Value / a.MaxUsers).ToList();
-            foreach (AgencyDto a in used)
-                x.Rows.Add(new[] { a.Name, a.UsersUsed.Value + " of " + a.MaxUsers + "  (" + Pct(a.UsersUsed.Value, a.MaxUsers) + ")" });
+            foreach (Company a in used)
+                x.Rows.Add(new[] { a.CompanyName, a.UsersUsed.Value + " of " + a.MaxUsers + "  (" + Pct(a.UsersUsed.Value, a.MaxUsers) + ")" });
 
             int unreachable = agencies.Count(a => !a.UsersUsed.HasValue);
             if (used.Count == 0)
@@ -74,12 +75,12 @@ namespace MomentumCRM.Helpers
                 return x;
             }
 
-            AgencyDto fullest = used[0];
+            Company fullest = used[0];
             var nearFull = used.Where(a => (double)a.UsersUsed.Value / a.MaxUsers >= 0.8).ToList();
-            x.Short = fullest.Name + " is the fullest at " + Pct(fullest.UsersUsed.Value, fullest.MaxUsers) + " of its seats.";
-            x.Detail.Add(used.Sum(a => a.UsersUsed.Value) + " users across " + used.Count + " agencies. " + fullest.Name + " uses " + fullest.UsersUsed.Value + " of " + fullest.MaxUsers + ".");
+            x.Short = fullest.CompanyName + " is the fullest at " + Pct(fullest.UsersUsed.Value, fullest.MaxUsers) + " of its seats.";
+            x.Detail.Add(used.Sum(a => a.UsersUsed.Value) + " users across " + used.Count + " agencies. " + fullest.CompanyName + " uses " + fullest.UsersUsed.Value + " of " + fullest.MaxUsers + ".");
             if (nearFull.Count > 0)
-                x.Detail.Add(nearFull.Count + (nearFull.Count == 1 ? " agency is" : " agencies are") + " at 80% or more (" + string.Join(", ", nearFull.Select(a => a.Name)) + "). They may soon need a bigger plan.");
+                x.Detail.Add(nearFull.Count + (nearFull.Count == 1 ? " agency is" : " agencies are") + " at 80% or more (" + string.Join(", ", nearFull.Select(a => a.CompanyName)) + "). They may soon need a bigger plan.");
             else
                 x.Detail.Add("No agency is close to its limit.");
             if (unreachable > 0) x.Detail.Add(unreachable + (unreachable == 1 ? " agency's" : " agencies'") + " database could not be reached, so it is not counted here.");
@@ -87,13 +88,13 @@ namespace MomentumCRM.Helpers
         }
 
         // Subscriptions about to end
-        public static ChartInsight Renewals(List<PlatformSubscriptionDto> endingSoon)
+        public static ChartInsight Renewals(List<CompanySubscription> endingSoon)
         {
             var x = new ChartInsight { Title = "Ending within 30 days", OpenPage = "Subscriptions", ValueHeader = "Ends", TableTitle = "Subscriptions ending within 30 days" };
             x.TableColumns = new List<string> { "Agency", "Plan", "Monthly fee (PHP)", "Ends", "Days left" };
             x.TableRows = endingSoon.OrderBy(s => s.EndDate).Select(s => new List<string>
                 { s.AgencyName ?? "", s.PlanName ?? "", s.MonthlyFee.ToString("N2"), s.EndDate.ToString("yyyy-MM-dd"), s.DaysLeft.ToString() }).ToList();
-            foreach (PlatformSubscriptionDto s in endingSoon.OrderBy(s => s.EndDate))
+            foreach (CompanySubscription s in endingSoon.OrderBy(s => s.EndDate))
                 x.Rows.Add(new[] { s.AgencyName, s.EndDate.ToString("MMM d") + "  (" + Days(s.DaysLeft) + ")" });
 
             if (endingSoon.Count == 0)
@@ -103,7 +104,7 @@ namespace MomentumCRM.Helpers
                 return x;
             }
 
-            PlatformSubscriptionDto next = endingSoon.OrderBy(s => s.EndDate).First();
+            CompanySubscription next = endingSoon.OrderBy(s => s.EndDate).First();
             int urgent = endingSoon.Count(s => s.DaysLeft <= 7);
             x.Short = "Next to end: " + next.AgencyName + " in " + Days(next.DaysLeft) + ".";
             x.Detail.Add(endingSoon.Count + (endingSoon.Count == 1 ? " subscription ends" : " subscriptions end") + " within 30 days, worth " + Php(endingSoon.Sum(s => s.MonthlyFee)) + " a month.");
@@ -113,11 +114,11 @@ namespace MomentumCRM.Helpers
         }
 
         // Active and suspended agencies
-        public static ChartInsight Status(List<AgencyDto> agencies)
+        public static ChartInsight Status(List<Company> agencies)
         {
             var x = new ChartInsight { Title = "Active and suspended", OpenPage = "Agencies", ValueHeader = "Agencies", TableTitle = "All agencies" };
             x.TableColumns = new List<string> { "Agency", "Status" };
-            x.TableRows = agencies.OrderBy(a => a.IsActive).ThenBy(a => a.Name).Select(a => new List<string> { a.Name ?? "", a.IsActive ? "Active" : "Suspended" }).ToList();
+            x.TableRows = agencies.OrderBy(a => a.IsActive).ThenBy(a => a.CompanyName).Select(a => new List<string> { a.CompanyName ?? "", a.IsActive ? "Active" : "Suspended" }).ToList();
             int total = agencies.Count;
             var suspended = agencies.Where(a => !a.IsActive).ToList();
             x.Rows.Add(new[] { "Active", (total - suspended.Count) + "  (" + Pct(total - suspended.Count, total) + ")" });
@@ -133,7 +134,7 @@ namespace MomentumCRM.Helpers
             x.Short = (total - suspended.Count) + " of " + total + " agencies are active" + (suspended.Count > 0 ? ", " + suspended.Count + " suspended." : ".");
             x.Detail.Add((total - suspended.Count) + " of " + total + " agencies are active (" + Pct(total - suspended.Count, total) + ").");
             x.Detail.Add(suspended.Count > 0
-                ? "Suspended: " + string.Join(", ", suspended.Select(a => a.Name)) + ". Nobody in them can log in until you activate them."
+                ? "Suspended: " + string.Join(", ", suspended.Select(a => a.CompanyName)) + ". Nobody in them can log in until you activate them."
                 : "No agency is suspended.");
             return x;
         }

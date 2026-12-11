@@ -16,5 +16,10 @@ namespace MomentumCRM.domain.entities
         public string Body { get; set; } = string.Empty;
 
         public DateTime PublishedAt { get; set; } = DateTime.UtcNow;
+
+        // Screen-only (ignored in MasterCrmDbContext, never saved)
+        public int AcceptedCount { get; set; }       // Super Admin list: how many people accepted this version
+
+        public bool AcceptedByMe { get; set; }       // the logged-in user has accepted this version
     }
 }

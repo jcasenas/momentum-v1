@@ -5,6 +5,8 @@ using System.Drawing;
 using System.Linq;
 using System.Threading.Tasks;
 using System.Windows.Forms;
+using MomentumCRM.domain.entities;
+using MomentumCRM.domain.enums;
 using MomentumCRM.Forms;
 using MomentumCRM.Helpers;
 using MomentumCRM.Models;
@@ -20,9 +22,9 @@ namespace MomentumCRM.UserControls
     {
         private AgencyClient _agencies;
         private PlatformClient _platform;
-        private List<PlatformSubscriptionDto> _plansLive = new List<PlatformSubscriptionDto>();
-        private List<PlatformSubscriptionDto> _endingSoon = new List<PlatformSubscriptionDto>();
-        private List<AgencyDto> _agencyList = new List<AgencyDto>();
+        private List<CompanySubscription> _plansLive = new List<CompanySubscription>();
+        private List<CompanySubscription> _endingSoon = new List<CompanySubscription>();
+        private List<Company> _agencyList = new List<Company>();
         private readonly Dictionary<ChartCard, ChartInsight> _insights = new Dictionary<ChartCard, ChartInsight>();
 
         // The Shell listens and opens the menu item with this title
@@ -107,12 +109,12 @@ namespace MomentumCRM.UserControls
             string error = !agencies.Success ? agencies.Error : !subscriptions.Success ? subscriptions.Error : null;
             if (error != null) ShowError(error, "Overview");
 
-            List<AgencyDto> list = agencies.Data ?? new List<AgencyDto>();
+            List<Company> list = agencies.Data ?? new List<Company>();
 
             // each agency's current subscription that is really in force
-            List<PlatformSubscriptionDto> live = (subscriptions.Data ?? new List<PlatformSubscriptionDto>())
-                .Where(s => s.IsCurrent && s.Status == "Active" && s.DaysLeft >= 0).ToList();
-            List<PlatformSubscriptionDto> endingSoon = live.Where(s => s.DaysLeft <= 30).OrderBy(s => s.EndDate).ToList();
+            List<CompanySubscription> live = (subscriptions.Data ?? new List<CompanySubscription>())
+                .Where(s => s.IsCurrent && s.Status == SubscriptionStatus.Active && s.DaysLeft >= 0).ToList();
+            List<CompanySubscription> endingSoon = live.Where(s => s.DaysLeft <= 30).OrderBy(s => s.EndDate).ToList();
             decimal mrr = live.Sum(s => s.MonthlyFee);
             int suspended = list.Count(a => !a.IsActive);
 
@@ -131,7 +133,7 @@ namespace MomentumCRM.UserControls
 
             // seats used, as a share of what each plan allows
             var withUsage = list.Where(a => a.UsersUsed.HasValue && a.MaxUsers > 0).OrderByDescending(a => (double)a.UsersUsed.Value / a.MaxUsers).ToList();
-            seats.Labels = withUsage.Select(a => a.Name).ToArray();
+            seats.Labels = withUsage.Select(a => a.CompanyName).ToArray();
             seats.Values = withUsage.Select(a => 100.0 * a.UsersUsed.Value / a.MaxUsers).ToArray();
             seats.RightTexts = withUsage.Select(a => a.UsersUsed.Value + " of " + a.MaxUsers + " users").ToArray();
             seats.Colors = new[] { Theme.Base };

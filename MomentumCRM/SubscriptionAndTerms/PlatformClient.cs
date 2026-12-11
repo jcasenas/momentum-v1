@@ -1,10 +1,10 @@
 ﻿using System.Collections.Generic;
 using System.Threading.Tasks;
-using MomentumCRM.Models;
+using MomentumCRM.domain.entities;
 
 namespace MomentumCRM.Services
 {
-    // Super Admin only: subscription plans and the terms and conditions
+    // Super Admin only: subscription plans, every agency's subscription, and the terms and conditions
     public class PlatformClient
     {
         private readonly ApiClient _api;
@@ -15,19 +15,19 @@ namespace MomentumCRM.Services
         }
 
         // archived true = archived plans only
-        public Task<ApiResponse<List<PlanDto>>> PlansAsync(bool archived = false)
+        public Task<ApiResponse<List<SubscriptionPlan>>> PlansAsync(bool archived = false)
         {
-            return _api.GetAsync<List<PlanDto>>("api/plans?archived=" + (archived ? "true" : "false"));
+            return _api.GetAsync<List<SubscriptionPlan>>("api/plans?archived=" + (archived ? "true" : "false"));
         }
 
-        public Task<ApiResponse<int>> AddPlanAsync(PlanDto x)
+        public Task<ApiResponse<int>> AddPlanAsync(SubscriptionPlan x)
         {
             return _api.PostAsync<int>("api/plans", x);
         }
 
-        public Task<ApiResponse<object>> UpdatePlanAsync(PlanDto x)
+        public Task<ApiResponse<object>> UpdatePlanAsync(SubscriptionPlan x)
         {
-            return _api.PutAsync("api/plans/" + x.Id, x);
+            return _api.PutAsync("api/plans/" + x.SubscriptionPlanId, x);
         }
 
         // archive true = archive, false = restore
@@ -37,9 +37,9 @@ namespace MomentumCRM.Services
         }
 
         // ---------- subscriptions of every agency ----------
-        public Task<ApiResponse<List<PlatformSubscriptionDto>>> SubscriptionsAsync()
+        public Task<ApiResponse<List<CompanySubscription>>> SubscriptionsAsync()
         {
-            return _api.GetAsync<List<PlatformSubscriptionDto>>("api/subscriptions");
+            return _api.GetAsync<List<CompanySubscription>>("api/subscriptions");
         }
 
         // Another year, from the later of today and the current end date
@@ -50,7 +50,7 @@ namespace MomentumCRM.Services
 
         public Task<ApiResponse<object>> ChangePlanAsync(int subscriptionId, int planId)
         {
-            return _api.PutAsync("api/subscriptions/" + subscriptionId + "/plan", new { PlanId = planId });
+            return _api.PutAsync("api/subscriptions/" + subscriptionId + "/plan", new CompanySubscription { SubscriptionPlanId = planId });
         }
 
         public Task<ApiResponse<object>> CancelSubscriptionAsync(int subscriptionId)
@@ -58,14 +58,14 @@ namespace MomentumCRM.Services
             return _api.PostAsync<object>("api/subscriptions/" + subscriptionId + "/cancel", new object());
         }
 
-        public Task<ApiResponse<List<TermsVersionDto>>> TermsVersionsAsync()
+        public Task<ApiResponse<List<TermsVersion>>> TermsVersionsAsync()
         {
-            return _api.GetAsync<List<TermsVersionDto>>("api/terms/versions");
+            return _api.GetAsync<List<TermsVersion>>("api/terms/versions");
         }
 
         public Task<ApiResponse<int>> PublishTermsAsync(string title, string body)
         {
-            return _api.PostAsync<int>("api/terms/versions", new { Title = title, Body = body });
+            return _api.PostAsync<int>("api/terms/versions", new TermsVersion { Title = title, Body = body });
         }
     }
 }

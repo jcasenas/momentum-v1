@@ -1,5 +1,6 @@
 ﻿using System.Collections.Generic;
 using System.Threading.Tasks;
+using MomentumCRM.domain.entities;
 using MomentumCRM.Models;
 
 namespace MomentumCRM.Services
@@ -14,33 +15,22 @@ namespace MomentumCRM.Services
             _api = api;
         }
 
-        public Task<ApiResponse<List<AgencyDto>>> ListAsync()
+        public Task<ApiResponse<List<Company>>> ListAsync()
         {
-            return _api.GetAsync<List<AgencyDto>>("api/agencies");
+            return _api.GetAsync<List<Company>>("api/agencies");
         }
 
         // Active plans, for the plan dropdown
-        public Task<ApiResponse<List<PlanDto>>> PlansAsync()
+        public Task<ApiResponse<List<SubscriptionPlan>>> PlansAsync()
         {
-            return _api.GetAsync<List<PlanDto>>("api/agencies/plans");
+            return _api.GetAsync<List<SubscriptionPlan>>("api/agencies/plans");
         }
 
-        // country is the two-letter code ("PH"). Give the connection string, or the server and database name.
-        public Task<ApiResponse<int>> CreateAsync(string code, string name, string country, string connectionString, string serverName,
-                                                  string databaseName, int planId, string adminFullName, string adminPassword)
+        // x holds CompanyCode, CompanyName, Country (two-letter code), PlanId, AdminFullName, AdminPassword,
+        // and either ConnectionString or ServerName and DatabaseName.
+        public Task<ApiResponse<int>> CreateAsync(Company x)
         {
-            return _api.PostAsync<int>("api/agencies", new
-            {
-                Code = code,
-                Name = name,
-                Country = country,
-                ConnectionString = connectionString,
-                ServerName = serverName,
-                DatabaseName = databaseName,
-                PlanId = planId,
-                AdminFullName = adminFullName,
-                AdminPassword = adminPassword
-            });
+            return _api.PostAsync<int>("api/agencies", x);
         }
 
         // Suspending an agency stops everyone in it from logging in
@@ -50,9 +40,9 @@ namespace MomentumCRM.Services
         }
 
         // Name and country only. The code never changes.
-        public Task<ApiResponse<object>> UpdateAsync(int companyId, string name, string country)
+        public Task<ApiResponse<object>> UpdateAsync(Company x)
         {
-            return _api.PutAsync("api/agencies/" + companyId, new { Name = name, Country = country });
+            return _api.PutAsync("api/agencies/" + x.CompanyId, x);
         }
 
         public Task<ApiResponse<List<ConnectionDto>>> ConnectionsAsync()

@@ -5,6 +5,7 @@ using System.Drawing;
 using System.Linq;
 using System.Threading.Tasks;
 using System.Windows.Forms;
+using MomentumCRM.domain.entities;
 using MomentumCRM.Forms;
 using MomentumCRM.Helpers;
 using MomentumCRM.Models;
@@ -21,8 +22,8 @@ namespace MomentumCRM.UserControls
 
         private SubscriptionClient _client;
         private View _view = View.History;
-        private List<SubscriptionHistoryDto> _history = new List<SubscriptionHistoryDto>();
-        private List<TermsAcceptanceDto> _people = new List<TermsAcceptanceDto>();
+        private List<CompanySubscription> _history = new List<CompanySubscription>();
+        private List<TermsAcceptance> _people = new List<TermsAcceptance>();
         private int _latestVersion;
 
         private List<Button> tabButtons;
@@ -93,36 +94,39 @@ namespace MomentumCRM.UserControls
             var subscription = await _client.GetAsync();
             if (!IsAlive) return;
             if (!subscription.Success) error = subscription.Error;
-            SubscriptionDto sub = subscription.Data;
-            _history = sub != null && sub.History != null ? sub.History : new List<SubscriptionHistoryDto>();
-            ShowKpis(sub);
+            _history = subscription.Data ?? new List<CompanySubscription>();
+            ShowKpis(_history.FirstOrDefault());   // newest first, so the first one is the current plan
+
+            var latest = await _client.LatestTermsAsync();
+            if (!IsAlive) return;
+            if (!latest.Success && error == null) error = latest.Error;
+            if (latest.Data != null)
+            {
+                _latestVersion = latest.Data.Version;
+                lblTermsCaption.Text = latest.Data.Title + " - version " + latest.Data.Version + ", published "
+                                     + latest.Data.PublishedAt.ToString("MMM d, yyyy");
+                txtTerms.Text = latest.Data.Body;
+                txtTerms.SelectionStart = 0;
+                txtTerms.SelectionLength = 0;
+            }
 
             var report = await _client.TermsReportAsync();
             if (!IsAlive) return;
             if (!report.Success && error == null) error = report.Error;
-            if (report.Data != null)
-            {
-                _latestVersion = report.Data.Version;
-                _people = report.Data.People ?? new List<TermsAcceptanceDto>();
-                lblTermsCaption.Text = report.Data.Title + " - version " + report.Data.Version + ", published "
-                                     + report.Data.PublishedAt.ToString("MMM d, yyyy");
-                txtTerms.Text = report.Data.Body;
-                txtTerms.SelectionStart = 0;
-                txtTerms.SelectionLength = 0;
-            }
+            _people = report.Data ?? new List<TermsAcceptance>();
 
             UpdateTabs();
             ShowRows();
             if (error != null) ShowError(error, "Subscription & Terms");
         }
 
-        private void ShowKpis(SubscriptionDto sub)
+        private void ShowKpis(CompanySubscription sub)
         {
             kpiStrip.Controls.Clear();
             var kpi = new KpiStrip { Dock = DockStyle.Fill };
             kpiStrip.Controls.Add(kpi);
 
-            if (sub == null || !sub.HasSubscription)
+            if (sub == null || string.IsNullOrEmpty(sub.PlanName))
             {
                 kpi.SetItems(new[] { "Current plan", "Monthly fee", "Users", "Branches", "Valid until" },
                              new[] { "-", "-", "-", "-", "-" });
@@ -138,7 +142,7 @@ namespace MomentumCRM.UserControls
                     Painter.Money(sub.MonthlyFee),
                     sub.UsersUsed + " of " + sub.MaxUsers,
                     sub.MaxBranches == 0 ? "Not included" : sub.BranchesUsed + " of " + sub.MaxBranches,
-                    sub.EndDate.HasValue ? sub.EndDate.Value.ToString("MMM d, yyyy") : "-"
+                    sub.EndDate.ToString("MMM d, yyyy")
                 });
         }
 
@@ -236,7 +240,7 @@ namespace MomentumCRM.UserControls
 
             if (_view == View.History)
             {
-                SubscriptionHistoryDto x = _history[e.RowIndex];
+                CompanySubscription x = _history[e.RowIndex];
                 if (column == "plan")
                     Painter.DrawText(g, x.PlanName, F.M(10.5f), Theme.InkBlue, text, StringAlignment.Near, StringAlignment.Center);
                 else if (column == "fee")
@@ -250,13 +254,13 @@ namespace MomentumCRM.UserControls
                 else if (column == "status")
                 {
                     Color back, fore;
-                    Painter.SimpleStatusColors(x.Status, out back, out fore);
-                    Painter.DrawBadge(g, cell, x.Status, back, fore);
+                    Painter.SimpleStatusColors(x.Status.ToString(), out back, out fore);
+                    Painter.DrawBadge(g, cell, x.Status.ToString(), back, fore);
                 }
             }
             else
             {
-                TermsAcceptanceDto x = _people[e.RowIndex];
+                TermsAcceptance x = _people[e.RowIndex];
                 if (column == "name")
                 {
                     Painter.DrawAvatar(g, new Rectangle(cell.X + 16, cell.Y + (cell.Height - 34) / 2, 34, 34), x.FullName);
@@ -278,8 +282,8 @@ namespace MomentumCRM.UserControls
                 }
                 else if (column == "accepted")
                 {
-                    string when = x.AcceptedAt.HasValue
-                        ? DateTime.SpecifyKind(x.AcceptedAt.Value, DateTimeKind.Utc).ToLocalTime().ToString("MMM d, yyyy")
+                    string when = x.AcceptedVersion.HasValue
+                        ? DateTime.SpecifyKind(x.AcceptedAt, DateTimeKind.Utc).ToLocalTime().ToString("MMM d, yyyy")
                         : "-";
                     Painter.DrawText(g, when, F.R(10.5f), Theme.StormBlue, text, StringAlignment.Near, StringAlignment.Center);
                 }

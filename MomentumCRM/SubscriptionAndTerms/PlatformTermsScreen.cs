@@ -5,6 +5,7 @@ using System.Drawing;
 using System.Linq;
 using System.Threading.Tasks;
 using System.Windows.Forms;
+using MomentumCRM.domain.entities;
 using MomentumCRM.Forms;
 using MomentumCRM.Helpers;
 using MomentumCRM.Models;
@@ -19,8 +20,8 @@ namespace MomentumCRM.UserControls
     {
         private PlatformClient _client;
         private PagerBar _pager;
-        private List<TermsVersionDto> _versions = new List<TermsVersionDto>();   // newest first
-        private List<TermsVersionDto> _shown = new List<TermsVersionDto>();
+        private List<TermsVersion> _versions = new List<TermsVersion>();   // newest first
+        private List<TermsVersion> _shown = new List<TermsVersion>();
 
         public PlatformTermsScreen()
         {
@@ -48,7 +49,7 @@ namespace MomentumCRM.UserControls
             var result = await _client.TermsVersionsAsync();
             if (!IsLatest(id)) return;
             if (!result.Success) ShowError(result.Error, "Terms & Conditions");
-            _versions = result.Data ?? new List<TermsVersionDto>();
+            _versions = result.Data ?? new List<TermsVersion>();
 
             _pager.Reset();
             ApplyFilter();
@@ -95,7 +96,7 @@ namespace MomentumCRM.UserControls
             }
 
             if (e.RowIndex >= _shown.Count) return;
-            TermsVersionDto x = _shown[e.RowIndex];
+            TermsVersion x = _shown[e.RowIndex];
 
             using (var back = new SolidBrush(grid.Rows[e.RowIndex].Selected ? Theme.Frost : Color.White))
                 g.FillRectangle(back, cell);
@@ -135,7 +136,7 @@ namespace MomentumCRM.UserControls
                 return;
             }
 
-            TermsVersionDto x = _shown[grid.CurrentRow.Index];
+            TermsVersion x = _shown[grid.CurrentRow.Index];
             lblBodyCaption.Text = x.Title + " - version " + x.Version;
             txtBody.Text = x.Body;
             txtBody.SelectionStart = 0;
