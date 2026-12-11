@@ -1,5 +1,4 @@
 ﻿using Microsoft.EntityFrameworkCore;
-using MomentumCRM.domain.dtos;
 using MomentumCRM.domain.entities;
 using MomentumCRM.domain.enums;
 using MomentumCRM.infrastructure.data;
@@ -87,8 +86,8 @@ namespace MomentumCRM.infrastructure.repositories
             _ctx.SaveChanges();
         }
 
-        // Active branches. onlyBranchId limits it to a single branch (for Managers and Staff).
-        public List<BranchDto> GetActive(int? onlyBranchId)
+        // Active branches (BranchId and Name only, for the dropdowns). onlyBranchId limits it to a single branch (for Managers and Staff).
+        public List<Branch> GetActive(int? onlyBranchId)
         {
             IQueryable<Branch> query = _ctx.Branches.AsNoTracking().Where(b => b.IsActive);
 
@@ -97,7 +96,7 @@ namespace MomentumCRM.infrastructure.repositories
 
             return query
                 .OrderBy(b => b.Name)
-                .Select(b => new BranchDto { Id = b.BranchId, Name = b.Name })
+                .Select(b => new Branch { BranchId = b.BranchId, Name = b.Name })
                 .ToList();
         }
     }

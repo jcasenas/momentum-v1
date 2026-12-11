@@ -1,5 +1,6 @@
 ﻿using System.Collections.Generic;
 using System.Threading.Tasks;
+using MomentumCRM.domain.entities;
 using MomentumCRM.Models;
 
 namespace MomentumCRM.Services
@@ -14,19 +15,19 @@ namespace MomentumCRM.Services
         }
 
         // Settings screen (Admin): every branch, active or not, with how many users and customers it has
-        public Task<ApiResponse<List<BranchDto>>> ListAllAsync()
+        public Task<ApiResponse<List<Branch>>> ListAllAsync()
         {
-            return _api.GetAsync<List<BranchDto>>("api/branches?all=true");
+            return _api.GetAsync<List<Branch>>("api/branches?all=true");
         }
 
-        public Task<ApiResponse<int>> AddAsync(BranchDto x)
+        public Task<ApiResponse<int>> AddAsync(Branch x)
         {
             return _api.PostAsync<int>("api/branches", x);
         }
 
-        public Task<ApiResponse<object>> UpdateAsync(BranchDto x)
+        public Task<ApiResponse<object>> UpdateAsync(Branch x)
         {
-            return _api.PutAsync("api/branches/" + x.Id, x);
+            return _api.PutAsync("api/branches/" + x.BranchId, x);
         }
 
         public Task<ApiResponse<object>> DeleteAsync(int id)
@@ -34,10 +35,10 @@ namespace MomentumCRM.Services
             return _api.DeleteAsync("api/branches/" + id);
         }
 
-        // Admin gets every branch, everyone else only their own
-        public Task<ApiResponse<List<BranchDto>>> ListAsync()
+        // Admin gets every branch, everyone else only their own (BranchId and Name only)
+        public Task<ApiResponse<List<Branch>>> ListAsync()
         {
-            return _api.GetAsync<List<BranchDto>>("api/branches");
+            return _api.GetAsync<List<Branch>>("api/branches");
         }
     }
 }

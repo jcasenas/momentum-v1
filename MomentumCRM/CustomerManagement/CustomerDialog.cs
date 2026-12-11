@@ -82,7 +82,7 @@ namespace MomentumCRM.Forms
                 var branches = await new BranchClient(App.Api).ListAsync();
                 if (!IsAlive) return;
                 if (!branches.Success) lblError.Text = branches.Error;
-                cboBranch.Items.AddRange((branches.Data ?? new List<BranchDto>()).ToArray());
+                cboBranch.Items.AddRange((branches.Data ?? new List<Branch>()).ToArray());
                 cboBranch.Enabled = App.Session.Role == "Admin";
             }
 
@@ -105,7 +105,7 @@ namespace MomentumCRM.Forms
             {
                 int branchId = _existing != null && _existing.BranchId.HasValue ? _existing.BranchId.Value
                              : App.Session.BranchId.HasValue ? App.Session.BranchId.Value : 0;
-                cboBranch.SelectedItem = cboBranch.Items.Cast<BranchDto>().FirstOrDefault(b => b.Id == branchId) ?? cboBranch.Items[0];
+                cboBranch.SelectedItem = cboBranch.Items.Cast<Branch>().FirstOrDefault(b => b.BranchId == branchId) ?? cboBranch.Items[0];
             }
 
             _loading = false;
@@ -114,10 +114,10 @@ namespace MomentumCRM.Forms
 
         private void FillManagers(int? selectId)
         {
-            var branch = cboBranch.SelectedItem as BranchDto;
+            var branch = cboBranch.SelectedItem as Branch;
             IEnumerable<Employee> list = _managers;
             if (App.Session.BranchingEnabled && branch != null)
-                list = list.Where(m => m.BranchId == branch.Id);
+                list = list.Where(m => m.BranchId == branch.BranchId);
 
             cboManager.Items.Clear();
             cboManager.Items.Add(new Employee { EmployeeId = 0, FullName = "(no manager yet)" });
@@ -161,8 +161,8 @@ namespace MomentumCRM.Forms
             x.InternalNotes = string.IsNullOrWhiteSpace(txtNotes.Text) ? null : txtNotes.Text.Trim();
             x.ContentType = (ContentType)Enum.Parse(typeof(ContentType), (string)cboContentType.SelectedItem);
             x.Status = (CustomerStatus)Enum.Parse(typeof(CustomerStatus), (string)cboStatus.SelectedItem);
-            var branch = cboBranch.SelectedItem as BranchDto;
-            x.BranchId = branch != null ? branch.Id : (int?)null;
+            var branch = cboBranch.SelectedItem as Branch;
+            x.BranchId = branch != null ? branch.BranchId : (int?)null;
             var manager = cboManager.SelectedItem as Employee;
             x.ManagerId = manager != null && manager.EmployeeId != 0 ? manager.EmployeeId : (int?)null;
 

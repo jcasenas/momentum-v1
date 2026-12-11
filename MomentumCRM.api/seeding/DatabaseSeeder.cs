@@ -74,10 +74,10 @@ namespace MomentumCRM.api.seeding
         // The platform owner: an Identity login only. No UserCompany row and no Employee in any agency database.
         public static async Task EnsureSuperAdminAsync(UserManager<IdentityUser> users)
         {
-            if (await users.FindByNameAsync(MomentumCRM.api.services.AuthService.SuperAdminUsername) != null) return;
+            if (await users.FindByNameAsync(MomentumCRM.api.Controllers.AuthController.SuperAdminUsername) != null) return;
 
             var result = await users.CreateAsync(
-                new IdentityUser { UserName = MomentumCRM.api.services.AuthService.SuperAdminUsername }, TestPassword);
+                new IdentityUser { UserName = MomentumCRM.api.Controllers.AuthController.SuperAdminUsername }, TestPassword);
             if (!result.Succeeded)
                 throw new InvalidOperationException("Could not create the super admin: " + string.Join(", ", result.Errors.Select(x => x.Description)));
         }

@@ -5,6 +5,7 @@ using System.Drawing;
 using System.Linq;
 using System.Threading.Tasks;
 using System.Windows.Forms;
+using MomentumCRM.domain.entities;
 using MomentumCRM.Forms;
 using MomentumCRM.Helpers;
 using MomentumCRM.Models;
@@ -25,7 +26,7 @@ namespace MomentumCRM.UserControls
         }
 
         private BranchClient _client;
-        private List<BranchDto> _branches = new List<BranchDto>();
+        private List<Branch> _branches = new List<Branch>();
 
         public AgencySettingsScreen()
         {
@@ -61,13 +62,13 @@ namespace MomentumCRM.UserControls
         }
 
         // Delete is only offered for a branch nobody is in. The API checks again.
-        private static List<RowAction> ActionsFor(BranchDto x)
+        private static List<RowAction> ActionsFor(Branch x)
         {
             var list = new List<RowAction>();
             list.Add(new RowAction { Id = "Edit", Label = "Edit", Kind = ButtonKind.Outline, Width = 56 });
             if (x.IsActive) list.Add(new RowAction { Id = "Toggle", Label = "Deactivate", Kind = ButtonKind.Outline, Width = 100 });
             else list.Add(new RowAction { Id = "Toggle", Label = "Activate", Kind = ButtonKind.Primary, Width = 86 });
-            if (x.Users == 0 && x.Customers == 0) list.Add(new RowAction { Id = "Delete", Label = "Delete", Kind = ButtonKind.Danger, Width = 70 });
+            if (x.UserCount == 0 && x.CustomerCount == 0) list.Add(new RowAction { Id = "Delete", Label = "Delete", Kind = ButtonKind.Danger, Width = 70 });
             return list;
         }
 
@@ -118,7 +119,7 @@ namespace MomentumCRM.UserControls
             }
 
             if (e.RowIndex >= _branches.Count) return;
-            BranchDto x = _branches[e.RowIndex];
+            Branch x = _branches[e.RowIndex];
 
             using (var back = new SolidBrush(grid.Rows[e.RowIndex].Selected ? Theme.Frost : Color.White))
                 g.FillRectangle(back, cell);
@@ -137,9 +138,9 @@ namespace MomentumCRM.UserControls
                 Painter.DrawText(g, string.IsNullOrEmpty(x.Location) ? "No location" : x.Location, F.R(8.5f), Theme.StormBlue, bottom, StringAlignment.Near, StringAlignment.Center);
             }
             else if (column == "users")
-                Painter.DrawText(g, x.Users.ToString(), F.R(10.5f), Theme.InkBlue, text, StringAlignment.Near, StringAlignment.Center);
+                Painter.DrawText(g, x.UserCount.ToString(), F.R(10.5f), Theme.InkBlue, text, StringAlignment.Near, StringAlignment.Center);
             else if (column == "customers")
-                Painter.DrawText(g, x.Customers.ToString(), F.R(10.5f), Theme.InkBlue, text, StringAlignment.Near, StringAlignment.Center);
+                Painter.DrawText(g, x.CustomerCount.ToString(), F.R(10.5f), Theme.InkBlue, text, StringAlignment.Near, StringAlignment.Center);
             else if (column == "status")
             {
                 if (x.IsActive) Painter.DrawBadge(g, cell, "Active", Theme.GreenTint, Theme.GreenText);
@@ -163,7 +164,7 @@ namespace MomentumCRM.UserControls
             RowAction action = HitTest(e.ColumnIndex, e.RowIndex, e.X, e.Y);
             if (action == null) return;
 
-            BranchDto item = _branches[e.RowIndex];
+            Branch item = _branches[e.RowIndex];
             if (action.Id == "Edit") await RunAsync(() => OpenDialogAsync(item), "Branch");
             else if (action.Id == "Toggle") await RunAsync(() => ToggleAsync(item), "Branch");
             else await RunAsync(() => DeleteAsync(item), "Delete branch");
@@ -176,7 +177,7 @@ namespace MomentumCRM.UserControls
             if (!IsLatest(id)) return;
 
             if (!result.Success) ShowError(result.Error, "Settings");
-            _branches = result.Data ?? new List<BranchDto>();
+            _branches = result.Data ?? new List<Branch>();
 
             if (!IsUsable(grid)) return;
             grid.Rows.Clear();
@@ -188,7 +189,7 @@ namespace MomentumCRM.UserControls
                            + "After adding your first branch or removing your last, log out and back in so the Branch menu updates.";
         }
 
-        private async Task OpenDialogAsync(BranchDto existing)
+        private async Task OpenDialogAsync(Branch existing)
         {
             using (var dialog = new BranchDialog(_client, existing))
             {
@@ -197,7 +198,7 @@ namespace MomentumCRM.UserControls
             }
         }
 
-        private async Task ToggleAsync(BranchDto item)
+        private async Task ToggleAsync(Branch item)
         {
             if (item.IsActive)
             {
@@ -205,7 +206,7 @@ namespace MomentumCRM.UserControls
                     return;
             }
 
-            var changed = new BranchDto { Id = item.Id, Name = item.Name, Location = item.Location, IsActive = !item.IsActive };
+            var changed = new Branch { BranchId = item.BranchId, Name = item.Name, Location = item.Location, IsActive = !item.IsActive };
             var result = await _client.UpdateAsync(changed);
             if (!IsAlive) return;
             if (!result.Success)
@@ -216,12 +217,12 @@ namespace MomentumCRM.UserControls
             await LoadAsync();
         }
 
-        private async Task DeleteAsync(BranchDto item)
+        private async Task DeleteAsync(Branch item)
         {
             if (MessageBox.Show(FindForm(), "Delete " + item.Name + "? This cannot be undone.", "Delete branch", MessageBoxButtons.YesNo, MessageBoxIcon.Warning, MessageBoxDefaultButton.Button2) != DialogResult.Yes)
                 return;
 
-            var result = await _client.DeleteAsync(item.Id);
+            var result = await _client.DeleteAsync(item.BranchId);
             if (!IsAlive) return;
             if (!result.Success)
             {

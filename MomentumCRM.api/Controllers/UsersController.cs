@@ -1,14 +1,20 @@
 ﻿using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.AspNetCore.Mvc;
+using Microsoft.EntityFrameworkCore;
 using MomentumCRM.api.services;
 using MomentumCRM.domain.dtos;
+using MomentumCRM.domain.entities;
 using MomentumCRM.domain.enums;
+using MomentumCRM.domain.rules;
 using MomentumCRM.infrastructure.data;
+using MomentumCRM.infrastructure.repositories;
 
 namespace MomentumCRM.api.Controllers
 {
     // Admin only. Every action works on the agency named in the login token.
+    // A team member lives in two places: the login (Identity, in Master) and the employee profile (the tenant database).
+    // Usernames are saved with the agency prefix ("c.maria") so they can't clash between agencies.
     [ApiController]
     [Authorize]
     [Route("api/users")]
@@ -27,40 +33,103 @@ namespace MomentumCRM.api.Controllers
 
         // GET api/users
         [HttpGet]
-        public async Task<ActionResult<List<UserDto>>> List()
+        public async Task<ActionResult<List<Employee>>> List()
         {
             var session = TokenService.ReadSession(User);
             if (session.Role != Role.Admin) return Forbid();
 
             using var ctx = _tenants.Create(session.CompanyCode, session.ServerName, session.DatabaseName);
-            return await new UserAdminService(_users, _master, ctx, session).ListAsync();
+            var employees = new EmployeeRepository(ctx).GetAll();
+            var ids = employees.Select(e => e.IdentityUserId).ToList();
+
+            // Usernames are in Master, so look them up there
+            var names = await _users.Users
+                .Where(u => ids.Contains(u.Id))
+                .Select(u => new { u.Id, u.UserName })
+                .ToListAsync();
+            var lookup = names.ToDictionary(n => n.Id, n => n.UserName ?? "");
+
+            return employees
+                .Select(e => ForScreen(e, lookup.TryGetValue(e.IdentityUserId, out var name) ? name : ""))
+                .ToList();
         }
 
         // POST api/users   (returns the new employee id)
         [HttpPost]
-        public async Task<ActionResult<int>> Add(UserDto dto)
+        public async Task<ActionResult<int>> Add(Employee x)
         {
             var session = TokenService.ReadSession(User);
             if (session.Role != Role.Admin) return Forbid();
 
             using var ctx = _tenants.Create(session.CompanyCode, session.ServerName, session.DatabaseName);
-            var errors = new List<string>();
-            int? id = await new UserAdminService(_users, _master, ctx, session).AddAsync(dto, errors);
-            if (id == null) return BadRequest(new ErrorResponse { Errors = errors });
-            return id.Value;
+            var repo = new EmployeeRepository(ctx);
+
+            var errors = UserRules.Validate(x, true, session.BranchingEnabled, session.CountryCode);
+            if (errors.Count == 0) CheckBranch(repo, x.BranchId, errors);
+            if (errors.Count == 0 && x.IsActive) CheckUserLimit(session, repo, errors);
+
+            string username = session.CompanyCode.ToLower() + "." + (x.Username ?? "").Trim().ToLower();
+            if (errors.Count == 0 && await _users.FindByNameAsync(username) != null)
+                errors.Add("That username is already taken.");
+            if (errors.Count > 0) return BadRequest(new ErrorResponse { Errors = errors });
+
+            var identity = new IdentityUser { UserName = username };
+            var created = await _users.CreateAsync(identity, x.Password!);
+            if (!created.Succeeded)
+                return BadRequest(new ErrorResponse { Errors = created.Errors.Select(e => e.Description).ToList() });
+
+            // Two databases can't share one transaction, so undo the login if the rest fails
+            try
+            {
+                _master.UserCompanies.Add(new UserCompany { IdentityUserId = identity.Id, CompanyId = session.CompanyId });
+                await _master.SaveChangesAsync();
+
+                return repo.Add(new Employee
+                {
+                    IdentityUserId = identity.Id,
+                    FullName = x.FullName.Trim(),
+                    Email = Clean(x.Email),
+                    MobileNumber = Phone(session, x.MobileNumber),
+                    Role = x.Role,
+                    StaffType = x.Role == Role.Staff ? x.StaffType : null,
+                    BranchId = x.BranchId,
+                    IsActive = x.IsActive
+                });
+            }
+            catch (Exception)
+            {
+                await _users.DeleteAsync(identity);
+                return BadRequest(new ErrorResponse { Errors = new List<string> { "Could not create the user. Please try again." } });
+            }
         }
 
-        // PUT api/users/5
+        // PUT api/users/5   (the username and password are not changed here)
         [HttpPut("{id}")]
-        public IActionResult Update(int id, UserDto dto)
+        public IActionResult Update(int id, Employee x)
         {
             var session = TokenService.ReadSession(User);
             if (session.Role != Role.Admin) return Forbid();
 
             using var ctx = _tenants.Create(session.CompanyCode, session.ServerName, session.DatabaseName);
-            var errors = new List<string>();
-            if (!new UserAdminService(_users, _master, ctx, session).Update(id, dto, errors)) return NotFound();
+            var repo = new EmployeeRepository(ctx);
+
+            var e = repo.Find(id);
+            if (e == null) return NotFound();
+
+            var errors = UserRules.Validate(x, false, session.BranchingEnabled, session.CountryCode);
+            if (errors.Count == 0) CheckBranch(repo, x.BranchId, errors);
+            if (errors.Count == 0) CheckLastAdmin(session, repo, e, x.Role, x.IsActive, errors);
+            if (errors.Count == 0 && !e.IsActive && x.IsActive) CheckUserLimit(session, repo, errors);
             if (errors.Count > 0) return BadRequest(new ErrorResponse { Errors = errors });
+
+            e.FullName = x.FullName.Trim();
+            e.Email = Clean(x.Email);
+            e.MobileNumber = Phone(session, x.MobileNumber);
+            e.Role = x.Role;
+            e.StaffType = x.Role == Role.Staff ? x.StaffType : null;
+            e.BranchId = x.BranchId;
+            e.IsActive = x.IsActive;
+            repo.Save();
             return NoContent();
         }
 
@@ -72,14 +141,36 @@ namespace MomentumCRM.api.Controllers
             if (session.Role != Role.Admin) return Forbid();
 
             using var ctx = _tenants.Create(session.CompanyCode, session.ServerName, session.DatabaseName);
-            var errors = new List<string>();
-            if (!await new UserAdminService(_users, _master, ctx, session).SetPasswordAsync(id, request.NewPassword, errors))
-                return NotFound();
+            var e = new EmployeeRepository(ctx).Find(id);
+            if (e == null) return NotFound();
+
+            var errors = UserRules.ValidatePassword(request.NewPassword);
             if (errors.Count > 0) return BadRequest(new ErrorResponse { Errors = errors });
+
+            var user = await _users.FindByIdAsync(e.IdentityUserId);
+            if (user == null)
+                return BadRequest(new ErrorResponse { Errors = new List<string> { "The login for this user was not found." } });
+
+            // Check the new password first, so a rejected one never leaves the user without a password
+            foreach (var validator in _users.PasswordValidators)
+            {
+                var check = await validator.ValidateAsync(_users, user, request.NewPassword);
+                if (!check.Succeeded) errors.AddRange(check.Errors.Select(x => x.Description));
+            }
+            if (errors.Count > 0) return BadRequest(new ErrorResponse { Errors = errors });
+
+            var removed = await _users.RemovePasswordAsync(user);
+            if (!removed.Succeeded)
+                return BadRequest(new ErrorResponse { Errors = removed.Errors.Select(x => x.Description).ToList() });
+
+            var added = await _users.AddPasswordAsync(user, request.NewPassword);
+            if (!added.Succeeded)
+                return BadRequest(new ErrorResponse { Errors = added.Errors.Select(x => x.Description).ToList() });
+
             return NoContent();
         }
 
-        // DELETE api/users/5
+        // DELETE api/users/5   (refused for yourself and the last Admin; a user with history is deactivated instead)
         [HttpDelete("{id}")]
         public async Task<IActionResult> Delete(int id)
         {
@@ -87,22 +178,87 @@ namespace MomentumCRM.api.Controllers
             if (session.Role != Role.Admin) return Forbid();
 
             using var ctx = _tenants.Create(session.CompanyCode, session.ServerName, session.DatabaseName);
+            var repo = new EmployeeRepository(ctx);
+
+            var e = repo.Find(id);
+            if (e == null) return NotFound();
+
             var errors = new List<string>();
-            var result = await new UserAdminService(_users, _master, ctx, session).DeleteAsync(id, errors);
+            if (e.EmployeeId == session.EmployeeId)
+                errors.Add("You can't delete your own account.");
+            else
+                CheckLastAdmin(session, repo, e, Role.Staff, false, errors);
             if (errors.Count > 0) return BadRequest(new ErrorResponse { Errors = errors });
 
-            switch (result)
-            {
-                case DeleteResult.NotFound:
-                    return NotFound();
-                case DeleteResult.InUse:
-                    return Conflict(new ErrorResponse
-                    {
-                        Errors = new List<string> { "This user has customers, interactions or resolutions on record. Deactivate them instead of deleting." }
-                    });
-                default:
-                    return NoContent();
-            }
+            if (repo.HasHistory(id))
+                return Conflict(new ErrorResponse
+                {
+                    Errors = new List<string> { "This user has customers, interactions or resolutions on record. Deactivate them instead of deleting." }
+                });
+
+            string identityId = e.IdentityUserId;
+            repo.Remove(e);
+
+            // The login goes too (its link to the agency is removed with it)
+            var user = await _users.FindByIdAsync(identityId);
+            if (user != null) await _users.DeleteAsync(user);
+            return NoContent();
+        }
+
+        // =============== helpers ===============
+        // The plan allows a number of active users
+        private void CheckUserLimit(UserSession session, EmployeeRepository repo, List<string> errors)
+        {
+            var subscription = _master.CompanySubscriptions
+                .AsNoTracking()
+                .Include(s => s.Plan)
+                .Where(s => s.CompanyId == session.CompanyId && s.Status == SubscriptionStatus.Active)
+                .OrderByDescending(s => s.StartDate)
+                .FirstOrDefault();
+
+            if (subscription?.Plan != null && repo.CountActive() >= subscription.Plan.MaxUsers)
+                errors.Add("Your " + subscription.Plan.Name + " plan allows up to " + subscription.Plan.MaxUsers + " active users.");
+        }
+
+        private static void CheckBranch(EmployeeRepository repo, int? branchId, List<string> errors)
+        {
+            if (branchId != null && repo.FindBranch(branchId.Value) == null)
+                errors.Add("Select a valid branch.");
+        }
+
+        // An Admin can't lock themselves out, and the agency always keeps one active Admin
+        private static void CheckLastAdmin(UserSession session, EmployeeRepository repo, Employee e, Role newRole, bool newActive, List<string> errors)
+        {
+            bool leavingAdmin = e.Role == Role.Admin && e.IsActive && (newRole != Role.Admin || !newActive);
+            if (!leavingAdmin) return;
+
+            if (e.EmployeeId == session.EmployeeId)
+                errors.Add("You can't deactivate or demote yourself.");
+            else if (!repo.AnotherActiveAdmin(e.EmployeeId))
+                errors.Add("There must be at least one active Admin.");
+        }
+
+        private static string? Clean(string? s)
+        {
+            return string.IsNullOrWhiteSpace(s) ? null : s.Trim();
+        }
+
+        // Saved the way the agency's country writes it ("+63 932 342 1028"). UserRules has already checked it.
+        private static string? Phone(UserSession session, string? raw)
+        {
+            return PhoneFormats.TryNormalize(session.CountryCode, raw ?? "", out var formatted, out _) && formatted.Length > 0
+                ? formatted
+                : null;
+        }
+
+        // Login name and branch name for the screen. The Master login id and the navigation property stay on the server.
+        private static Employee ForScreen(Employee e, string username)
+        {
+            e.Username = username;
+            e.BranchName = e.Branch?.Name;
+            e.IdentityUserId = string.Empty;
+            e.Branch = null;
+            return e;
         }
     }
 }

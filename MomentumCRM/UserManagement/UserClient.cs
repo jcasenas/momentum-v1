@@ -1,5 +1,6 @@
 ﻿using System.Collections.Generic;
 using System.Threading.Tasks;
+using MomentumCRM.domain.entities;
 using MomentumCRM.Models;
 
 namespace MomentumCRM.Services
@@ -14,17 +15,17 @@ namespace MomentumCRM.Services
             _api = api;
         }
 
-        public Task<ApiResponse<List<UserDto>>> ListAsync()
+        public Task<ApiResponse<List<Employee>>> ListAsync()
         {
-            return _api.GetAsync<List<UserDto>>("api/users");
+            return _api.GetAsync<List<Employee>>("api/users");
         }
 
-        public Task<ApiResponse<int>> AddAsync(UserDto x)
+        public Task<ApiResponse<int>> AddAsync(Employee x)
         {
             return _api.PostAsync<int>("api/users", x);
         }
 
-        public Task<ApiResponse<object>> UpdateAsync(UserDto x)
+        public Task<ApiResponse<object>> UpdateAsync(Employee x)
         {
             return _api.PutAsync("api/users/" + x.EmployeeId, x);
         }

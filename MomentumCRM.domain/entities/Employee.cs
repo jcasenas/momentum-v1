@@ -28,5 +28,16 @@ namespace MomentumCRM.domain.entities
         public bool IsActive { get; set; } = true;
 
         public Branch? Branch { get; set; }
+
+        // Screen-only fields. Not saved (ignored in TenantCrmDbContext).
+        // Username: in lists the full login name ("c.maria"); when adding only the part after the agency prefix.
+        public string? Username { get; set; }
+
+        // Only sent by the client when adding a user. Never returned, never saved here (it goes to Identity in Master).
+        public string? Password { get; set; }
+
+        public string? BranchName { get; set; }
+
+        public string? CompanyName { get; set; }     // Profile page
     }
 }

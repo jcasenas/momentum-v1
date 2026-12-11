@@ -1,4 +1,5 @@
 ﻿using System.Threading.Tasks;
+using MomentumCRM.domain.entities;
 using MomentumCRM.Models;
 using MomentumCRM.Services;
 using MomentumCRM.UIComponents;
@@ -8,13 +9,13 @@ namespace MomentumCRM.Forms
     public partial class PasswordDialog : FormDialog
     {
         private readonly UserClient _client;
-        private readonly UserDto _user;
+        private readonly Employee _user;
 
         // Notice: No control declarations here! They are in PasswordDialog.Designer.cs
 
         public PasswordDialog() : this(null, null) { } // Designer-only
 
-        public PasswordDialog(UserClient client, UserDto user) : base("Reset password")
+        public PasswordDialog(UserClient client, Employee user) : base("Reset password")
         {
             InitializeComponent();
             _client = client;

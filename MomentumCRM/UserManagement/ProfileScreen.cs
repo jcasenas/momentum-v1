@@ -1,4 +1,6 @@
-﻿using MomentumCRM.Forms;
+﻿using MomentumCRM.domain.entities;
+using MomentumCRM.domain.enums;
+using MomentumCRM.Forms;
 using MomentumCRM.Helpers;
 using MomentumCRM.Models;
 using MomentumCRM.Services;
@@ -63,10 +65,17 @@ namespace MomentumCRM.UserControls
         }
 
         // What the session already knows, shown straight away while the rest loads
-        private static ProfileDto FromSession()
+        private static Employee FromSession()
         {
             UserSession s = App.Session;
-            return new ProfileDto { FullName = s.FullName, Username = s.Username, Role = s.Role, StaffType = s.StaffType, CompanyName = s.CompanyName };
+            return new Employee
+            {
+                FullName = s.FullName,
+                Username = s.Username,
+                Role = (Role)Enum.Parse(typeof(Role), s.Role),
+                StaffType = string.IsNullOrEmpty(s.StaffType) ? (StaffType?)null : (StaffType)Enum.Parse(typeof(StaffType), s.StaffType),
+                CompanyName = s.CompanyName
+            };
         }
 
         private async Task LoadAsync()
@@ -82,20 +91,20 @@ namespace MomentumCRM.UserControls
             if (result.Data != null) Fill(result.Data);
         }
 
-        private void Fill(ProfileDto p)
+        private void Fill(Employee p)
         {
             UserSession session = App.Session;
             bool platform = session.IsSuperAdmin;
 
-            string role = TextUtil.Humanize(p.Role);
-            if (!string.IsNullOrEmpty(p.StaffType)) role += "  -  " + TextUtil.Humanize(p.StaffType);
+            string role = TextUtil.Humanize(p.Role.ToString());
+            if (p.StaffType.HasValue) role += "  -  " + TextUtil.Humanize(p.StaffType.Value.ToString());
 
             avatar.PersonName = p.FullName;
             lblName.Text = p.FullName;
             lblRole.Text = role;
 
             string branch = !string.IsNullOrEmpty(p.BranchName) ? p.BranchName
-                          : p.Role == "Admin" ? "All branches" : "";
+                          : p.Role == Role.Admin ? "All branches" : "";
 
             Set(0, p.FullName, true);
             Set(1, role, true);

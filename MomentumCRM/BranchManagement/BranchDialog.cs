@@ -1,5 +1,6 @@
 ﻿using System.Threading.Tasks;
 using System.Windows.Forms;
+using MomentumCRM.domain.entities;
 using MomentumCRM.Models;
 using MomentumCRM.Services;
 using MomentumCRM.UIComponents;
@@ -9,13 +10,13 @@ namespace MomentumCRM.Forms
     public class BranchDialog : FormDialog
     {
         private readonly BranchClient _client;
-        private readonly BranchDto _existing;
+        private readonly Branch _existing;
 
         private readonly TextBox txtName = new TextBox { MaxLength = 100, Width = 384 };
         private readonly TextBox txtLocation = new TextBox { MaxLength = 200, Width = 384 };
         private readonly CheckBox chkActive = new CheckBox { Text = "Active", Checked = true, AutoSize = true };
 
-        public BranchDialog(BranchClient client, BranchDto existing) : base(existing == null ? "Add branch" : "Edit branch")
+        public BranchDialog(BranchClient client, Branch existing) : base(existing == null ? "Add branch" : "Edit branch")
         {
             _client = client;
             _existing = existing;
@@ -34,9 +35,12 @@ namespace MomentumCRM.Forms
 
         protected override async Task<string> SaveAsync()
         {
-            var x = new BranchDto
+            // The server would answer a blank name with a generic message, so check it here
+            if (string.IsNullOrWhiteSpace(txtName.Text)) return "Branch name is required.";
+
+            var x = new Branch
             {
-                Id = _existing != null ? _existing.Id : 0,
+                BranchId = _existing != null ? _existing.BranchId : 0,
                 Name = txtName.Text.Trim(),
                 Location = string.IsNullOrWhiteSpace(txtLocation.Text) ? null : txtLocation.Text.Trim(),
                 IsActive = chkActive.Checked

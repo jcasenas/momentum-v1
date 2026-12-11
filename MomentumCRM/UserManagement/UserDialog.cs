@@ -4,6 +4,8 @@ using System.Drawing;
 using System.Linq;
 using System.Threading.Tasks;
 using System.Windows.Forms;
+using MomentumCRM.domain.entities;
+using MomentumCRM.domain.enums;
 using MomentumCRM.Helpers;
 using MomentumCRM.Models;
 using MomentumCRM.Services;
@@ -17,11 +19,11 @@ namespace MomentumCRM.Forms
         private static readonly string[] StaffTypes = { "Videographer", "Editor", "Social Media Manager" };
 
         private readonly UserClient _client;
-        private readonly UserDto _existing;
+        private readonly Employee _existing;
 
         public UserDialog() : this(null, null) { } // Designer-only
 
-        public UserDialog(UserClient client, UserDto existing)
+        public UserDialog(UserClient client, Employee existing)
             : base(existing == null ? "Add user" : "Edit user")
         {
             InitializeComponent();
@@ -62,9 +64,9 @@ namespace MomentumCRM.Forms
                 PhoneInput.Show(txtMobile, existing.MobileNumber, App.Session.CountryCode);
                 txtUsername.Text = existing.Username;
                 txtUsername.Enabled = false;
-                cboRole.SelectedItem = existing.Role;
-                if (!string.IsNullOrEmpty(existing.StaffType))
-                    cboStaffType.SelectedItem = TextUtil.Humanize(existing.StaffType);
+                cboRole.SelectedItem = existing.Role.ToString();
+                if (existing.StaffType.HasValue)
+                    cboStaffType.SelectedItem = TextUtil.Humanize(existing.StaffType.Value.ToString());
                 chkActive.Checked = existing.IsActive;
             }
             cboStaffType.Enabled = (cboRole.SelectedItem as string) == "Staff";
@@ -77,8 +79,8 @@ namespace MomentumCRM.Forms
             var branches = await new BranchClient(App.Api).ListAsync();
             if (!branches.Success) ShowError(branches.Error);
 
-            var list = new List<BranchDto> { new BranchDto { Id = 0, Name = "(no branch)" } };
-            list.AddRange(branches.Data ?? new List<BranchDto>());
+            var list = new List<Branch> { new Branch { BranchId = 0, Name = "(no branch)" } };
+            list.AddRange(branches.Data ?? new List<Branch>());
             cboBranch.DataSource = list;
 
             if (_existing != null && _existing.BranchId.HasValue)
@@ -101,7 +103,7 @@ namespace MomentumCRM.Forms
             string role = cboRole.SelectedItem as string;
             int branchId = cboBranch.SelectedValue is int ? (int)cboBranch.SelectedValue : 0;
 
-            var x = new UserDto
+            var x = new Employee
             {
                 EmployeeId = _existing != null ? _existing.EmployeeId : 0,
                 Username = txtUsername.Text.Trim(),
@@ -109,8 +111,8 @@ namespace MomentumCRM.Forms
                 FullName = txtFullName.Text.Trim(),
                 Email = email.Length == 0 ? null : email,
                 MobileNumber = mobile,
-                Role = role,
-                StaffType = role == "Staff" ? TextUtil.Dehumanize(cboStaffType.SelectedItem as string) : null,
+                Role = (Role)Enum.Parse(typeof(Role), role ?? "Staff"),
+                StaffType = role == "Staff" ? (StaffType?)(StaffType)Enum.Parse(typeof(StaffType), TextUtil.Dehumanize(cboStaffType.SelectedItem as string)) : null,
                 BranchId = branchId == 0 ? (int?)null : branchId,
                 IsActive = chkActive.Checked
             };

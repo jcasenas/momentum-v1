@@ -44,7 +44,6 @@ builder.Services.AddSingleton<StoredTenantConnections>();
 builder.Services.AddSingleton<ITenantConnectionResolver>(sp => sp.GetRequiredService<StoredTenantConnections>());
 builder.Services.AddSingleton<TenantDbContextFactory>();
 builder.Services.AddSingleton<TokenService>();
-builder.Services.AddScoped<AuthService>();
 builder.Services.AddSingleton<SyncService>();
 builder.Services.AddHostedService<SyncBackgroundService>();
 builder.Services.AddHostedService<LapseBackgroundService>();   // daily look for overdue payments (notices only)

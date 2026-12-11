@@ -5,6 +5,8 @@ using System.Drawing;
 using System.Linq;
 using System.Threading.Tasks;
 using System.Windows.Forms;
+using MomentumCRM.domain.entities;
+using MomentumCRM.domain.enums;
 using MomentumCRM.Forms;
 using MomentumCRM.Helpers;
 using MomentumCRM.Models;
@@ -20,8 +22,8 @@ namespace MomentumCRM.UserControls
 
         private UserClient _client;
         private PagerBar _pager;
-        private List<UserDto> _all = new List<UserDto>();
-        private List<UserDto> _shown = new List<UserDto>();
+        private List<Employee> _all = new List<Employee>();
+        private List<Employee> _shown = new List<Employee>();
 
         public UsersScreen()
         {
@@ -63,7 +65,7 @@ namespace MomentumCRM.UserControls
             if (!IsAlive) return;
             if (!result.Success) ShowError(result.Error, "Users");
 
-            _all = result.Data ?? new List<UserDto>();
+            _all = result.Data ?? new List<Employee>();
             ApplyFilter();
         }
 
@@ -79,7 +81,7 @@ namespace MomentumCRM.UserControls
                     || x.FullName.IndexOf(term, StringComparison.OrdinalIgnoreCase) >= 0
                     || x.Username.IndexOf(term, StringComparison.OrdinalIgnoreCase) >= 0
                     || (x.Email ?? "").IndexOf(term, StringComparison.OrdinalIgnoreCase) >= 0)
-                .Where(x => role == null || x.Role == role)
+                .Where(x => role == null || x.Role.ToString() == role)
                 .Where(x => status == null || (x.IsActive ? "Active" : "Inactive") == status)
                 .ToList();
             _shown = _pager.Slice(filtered);
@@ -119,7 +121,7 @@ namespace MomentumCRM.UserControls
             }
 
             if (e.RowIndex >= _shown.Count) return;
-            UserDto item = _shown[e.RowIndex];
+            Employee item = _shown[e.RowIndex];
 
             using (var back = new SolidBrush(grid.Rows[e.RowIndex].Selected ? Theme.Frost : Color.White))
                 g.FillRectangle(back, cell);
@@ -146,14 +148,14 @@ namespace MomentumCRM.UserControls
             }
             else if (column == "role")
             {
-                if (item.Role == "Admin") Painter.DrawBadge(g, cell, "Admin", Theme.BlueTint, Theme.Base);
-                else if (item.Role == "Manager") Painter.DrawBadge(g, cell, "Manager", Theme.GreenTint, Theme.GreenText);
+                if (item.Role == Role.Admin) Painter.DrawBadge(g, cell, "Admin", Theme.BlueTint, Theme.Base);
+                else if (item.Role == Role.Manager) Painter.DrawBadge(g, cell, "Manager", Theme.GreenTint, Theme.GreenText);
                 else Painter.DrawBadge(g, cell, "Staff", Theme.Frost, Theme.StormBlue);
             }
             else if (column == "staffType")
             {
-                bool none = string.IsNullOrEmpty(item.StaffType);
-                Painter.DrawText(g, none ? "-" : TextUtil.Humanize(item.StaffType), F.R(10.5f), none ? Theme.StormBlue : Theme.InkBlue,
+                bool none = !item.StaffType.HasValue;
+                Painter.DrawText(g, none ? "-" : TextUtil.Humanize(item.StaffType.ToString()), F.R(10.5f), none ? Theme.StormBlue : Theme.InkBlue,
                                  text, StringAlignment.Near, StringAlignment.Center);
             }
             else if (column == "branch")
@@ -221,7 +223,7 @@ namespace MomentumCRM.UserControls
             if (e.RowIndex < 0 || e.RowIndex >= _shown.Count) return;
             if (grid.Columns[e.ColumnIndex].Name != "actions") return;
 
-            UserDto item = _shown[e.RowIndex];
+            Employee item = _shown[e.RowIndex];
 
             if (IsOverEdit(e.ColumnIndex, e.RowIndex, e.X, e.Y))
                 await OpenDialogAsync(item);
@@ -231,7 +233,7 @@ namespace MomentumCRM.UserControls
                 await DeleteAsync(item);
         }
 
-        private async Task OpenDialogAsync(UserDto existing)
+        private async Task OpenDialogAsync(Employee existing)
         {
             using (var dialog = new UserDialog(_client, existing))
             {
@@ -240,7 +242,7 @@ namespace MomentumCRM.UserControls
             }
         }
 
-        private async Task ResetPasswordAsync(UserDto item)
+        private async Task ResetPasswordAsync(Employee item)
         {
             using (var dialog = new PasswordDialog(_client, item))
             {
@@ -249,7 +251,7 @@ namespace MomentumCRM.UserControls
             }
         }
 
-        private async Task DeleteAsync(UserDto item)
+        private async Task DeleteAsync(Employee item)
         {
             string question = "Delete \"" + item.FullName + "\" and their login? This cannot be undone.";
             if (MessageBox.Show(question, "Delete user", MessageBoxButtons.YesNo) != DialogResult.Yes)

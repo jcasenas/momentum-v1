@@ -67,6 +67,10 @@ namespace MomentumCRM.infrastructure.data
             {
                 entity.HasKey(x => x.BranchId);
 
+                // screen-only counts for the Settings list, filled in by the API
+                entity.Ignore(x => x.UserCount);
+                entity.Ignore(x => x.CustomerCount);
+
                 entity.Property(x => x.Name)
                     .HasMaxLength(100)
                     .IsRequired();
@@ -78,6 +82,12 @@ namespace MomentumCRM.infrastructure.data
             builder.Entity<Employee>(entity =>
             {
                 entity.HasKey(x => x.EmployeeId);
+
+                // screen-only fields, filled in by the API (Password is never saved here)
+                entity.Ignore(x => x.Username);
+                entity.Ignore(x => x.Password);
+                entity.Ignore(x => x.BranchName);
+                entity.Ignore(x => x.CompanyName);
 
                 entity.Property(x => x.IdentityUserId)
                     .HasMaxLength(450)

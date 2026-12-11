@@ -1,3 +1,4 @@
+using MomentumCRM.domain.entities;
 using MomentumCRM.Helpers;
 using MomentumCRM.Models;
 using MomentumCRM.Services;
@@ -260,15 +261,15 @@ namespace MomentumCRM.Forms
                 if (IsDisposed) return;
 
                 _loadingBranches = true;
-                if (session.Role == "Admin") cboBranch.Items.Add(new BranchDto { Id = 0, Name = "All branches" });
+                if (session.Role == "Admin") cboBranch.Items.Add(new Branch { BranchId = 0, Name = "All branches" });
                 if (result.Data != null)
-                    foreach (BranchDto branch in result.Data) cboBranch.Items.Add(branch);
+                    foreach (Branch branch in result.Data) cboBranch.Items.Add(branch);
                 if (cboBranch.Items.Count > 0) cboBranch.SelectedIndex = 0;
                 cboBranch.Enabled = session.Role == "Admin";
                 _loadingBranches = false;
 
-                var first = cboBranch.SelectedItem as BranchDto;
-                App.BranchId = (first == null || first.Id == 0) ? (int?)null : first.Id;
+                var first = cboBranch.SelectedItem as Branch;
+                App.BranchId = (first == null || first.BranchId == 0) ? (int?)null : first.BranchId;
             }
             else
             {
@@ -345,8 +346,8 @@ namespace MomentumCRM.Forms
         {
             if (_loadingBranches) return;
 
-            var branch = cboBranch.SelectedItem as BranchDto;
-            App.BranchId = (branch == null || branch.Id == 0) ? (int?)null : branch.Id;
+            var branch = cboBranch.SelectedItem as Branch;
+            App.BranchId = (branch == null || branch.BranchId == 0) ? (int?)null : branch.BranchId;
 
             var screen = _current as IRefreshable;
             if (screen != null) await screen.RefreshAsync();

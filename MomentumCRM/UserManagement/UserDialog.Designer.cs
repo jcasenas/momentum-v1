@@ -92,7 +92,7 @@ namespace MomentumCRM.Forms
             this.cboBranch.DropDownStyle = System.Windows.Forms.ComboBoxStyle.DropDownList;
             this.cboBranch.Width = 384;
             this.cboBranch.DisplayMember = "Name";
-            this.cboBranch.ValueMember = "Id";
+            this.cboBranch.ValueMember = "BranchId";
             this.AddField("Branch (Admins don't need one)", this.cboBranch);
 
             // chkActive

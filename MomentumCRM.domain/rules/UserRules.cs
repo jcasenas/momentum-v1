@@ -1,7 +1,8 @@
 ﻿using System;
 using System.Collections.Generic;
+using System.Linq;
 using System.Text.RegularExpressions;
-using MomentumCRM.domain.dtos;
+using MomentumCRM.domain.entities;
 using MomentumCRM.domain.enums;
 
 namespace MomentumCRM.domain.rules
@@ -10,7 +11,7 @@ namespace MomentumCRM.domain.rules
     public static class UserRules
     {
         // countryCode: the agency's country, so the mobile number is checked the way that country writes it
-        public static List<string> Validate(UserDto x, bool creating, bool branchingEnabled, string? countryCode = null)
+        public static List<string> Validate(Employee x, bool creating, bool branchingEnabled, string? countryCode = null)
         {
             var errors = new List<string>();
 

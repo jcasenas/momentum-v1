@@ -14,5 +14,16 @@ namespace MomentumCRM.domain.entities
         public string? Location { get; set; }
 
         public bool IsActive { get; set; } = true;
+
+        // Screen-only counts for the Settings list, filled in by the API. Not saved (ignored in TenantCrmDbContext).
+        public int UserCount { get; set; }          // active users in the branch
+
+        public int CustomerCount { get; set; }      // customers in the branch who haven't churned
+
+        // So a ComboBox shows the name
+        public override string ToString()
+        {
+            return Name;
+        }
     }
 }

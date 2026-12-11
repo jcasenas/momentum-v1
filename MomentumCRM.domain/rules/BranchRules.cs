@@ -1,11 +1,11 @@
 ﻿using System.Collections.Generic;
-using MomentumCRM.domain.dtos;
+using MomentumCRM.domain.entities;
 
 namespace MomentumCRM.domain.rules
 {
     public static class BranchRules
     {
-        public static List<string> Validate(BranchDto x)
+        public static List<string> Validate(Branch x)
         {
             var errors = new List<string>();
 
