@@ -22,6 +22,8 @@ namespace MomentumCRM.UserControls
         private bool _featuresKnown;
         private bool _bi = true;   // the plan includes Business Intelligence (charts and Reports)
         private readonly Dictionary<ChartCard, ChartInsight> _insights = new Dictionary<ChartCard, ChartInsight>();
+        private DashboardView _view;                                  // what the charts were last built from
+        private List<Payment> _overdue = new List<Payment>();         // the Payment Lapse list
 
         // The Shell listens and opens the menu item with this title
         public event Action<string> NavigateRequested;
@@ -70,21 +72,33 @@ namespace MomentumCRM.UserControls
                     reports.ShowDialog(FindForm());
             };
 
+            // The customer actions history (promotions offered or removed through Open Retention)
+            btnActions.Click += (s, e) =>
+            {
+                using (var history = new RetentionHistoryDialog())
+                    history.ShowDialog(FindForm());
+            };
+
             Load += async (s, e) => await RunAsync(LoadAsync, "Dashboard");
         }
 
         private void Link(ChartCard card, string menuTitle, string preset = null)
         {
             card.Clickable = true;
-            card.Click += (s, e) =>
+            card.Click += async (s, e) =>
             {
                 ChartInsight insight;
                 if (_bi && _insights.TryGetValue(card, out insight))
                 {
+                    bool open;
+                    bool changed;
                     using (var dialog = new ChartDetailDialog(card, insight))
                     {
-                        if (dialog.ShowDialog(FindForm()) == DialogResult.OK) GoTo(insight.OpenPage, preset);
+                        open = dialog.ShowDialog(FindForm()) == DialogResult.OK;
+                        changed = dialog.ChangedData;
                     }
+                    if (open) GoTo(insight.OpenPage, preset);
+                    else if (changed) await RunAsync(LoadAsync, "Dashboard");   // an offer changes the monthly target
                 }
                 else GoTo(menuTitle, preset);
             };
@@ -102,6 +116,7 @@ namespace MomentumCRM.UserControls
             if (_bi) return;
 
             btnReports.Visible = false;
+            btnActions.Visible = false;
             cboPeriod.Visible = false;
             lblOverviewSub.Text = "Charts and Reports (Business Intelligence) are not part of your plan.";
 
@@ -160,6 +175,7 @@ namespace MomentumCRM.UserControls
             if (!IsAlive) return;
 
             List<Payment> list = result.Success && result.Data != null ? result.Data : new List<Payment>();
+            _overdue = list;
             lapse.Labels = new[] { "Within grace", "Reminder stage", "Pause stage", "Terminate stage" };
             lapse.Values = new[]
             {
@@ -173,6 +189,30 @@ namespace MomentumCRM.UserControls
             lapse.Insight = insight.Short;
             _insights[lapse] = insight;
             lapse.Invalidate();
+            ApplyRetention();
+        }
+
+        // Open Retention (Admin and Manager; the dialog only lists the Manager's own customers).
+        // The charts find the customers at risk; the reason for each is written from that customer's own data.
+        private void ApplyRetention()
+        {
+            if ((App.Session.Role != "Admin" && App.Session.Role != "Manager") || _view == null) return;
+
+            // Payment Lapse: customers with an overdue payment
+            ChartInsight lapseInsight;
+            if (_insights.TryGetValue(lapse, out lapseInsight))
+                lapseInsight.AtRisk = RetentionReasons.Build(_view, _overdue, false, null);
+
+            // Monthly Revenue vs Target: overdue customers, contracts about to end and Paused customers, with a closing line about the chart
+            ChartInsight revenueInsight;
+            if (_insights.TryGetValue(revenue, out revenueInsight))
+            {
+                string context = null;
+                if (_view.Revenue.Count > 0 && _view.RevenueTarget > 0)
+                    context = "Monthly revenue is averaging " + (int)Math.Round((double)(_view.RevenueTotal / _view.Revenue.Count * 100 / _view.RevenueTarget))
+                              + "% of its PHP " + Compact(_view.RevenueTarget) + " target.";
+                revenueInsight.AtRisk = RetentionReasons.Build(_view, _overdue, true, context);
+            }
         }
 
         // Only used inside Visual Studio's Designer: made-up numbers, never shown to a user and never sent anywhere
@@ -222,8 +262,10 @@ namespace MomentumCRM.UserControls
             return ColorTranslator.FromHtml(hex);
         }
 
-        private void Show(DashboardDto d)
+        private void Show(DashboardView d)
         {
+            _view = d;
+
             stats.SetItems(
                 new[] { "Active Customers", "Pending Approvals", "Open Interactions", "Contracts Expiring" },
                 new[] { d.ActiveCustomers.ToString(), d.PendingApprovals.ToString(), d.OpenInteractions.ToString(), d.ContractsExpiring.ToString() },
@@ -265,7 +307,7 @@ namespace MomentumCRM.UserControls
             foreach (ChartCard card in new[] { output, pipeline, revenue, contracts, portfolio }) card.Invalidate();
         }
 
-        private void ShowCharts(DashboardDto d)
+        private void ShowCharts(DashboardView d)
         {
             // content output per week
             output.Labels = d.OutputByWeek.Select(w => w.WeekStart.ToString("MMM d")).ToArray();

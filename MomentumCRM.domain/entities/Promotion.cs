@@ -21,6 +21,10 @@ namespace MomentumCRM.domain.entities
 
         public bool IsActive { get; set; } = true;
 
+        // Promotions are never deleted, so past retainers and offers keep their history.
+        // Archived = switched off and hidden. It cannot be archived while an Active retainer uses it.
+        public bool IsArchived { get; set; }
+
         public RetainerTier? Tier { get; set; }
 
         // Screen-only field, filled in by the API (null = every tier). Not saved (ignored in TenantCrmDbContext).

@@ -43,6 +43,8 @@ namespace MomentumCRM.infrastructure.data
 
         public DbSet<Notification> Notifications => Set<Notification>();
 
+        public DbSet<RetentionAction> RetentionActions => Set<RetentionAction>();
+
         public DbSet<SyncTombstone> SyncTombstones => Set<SyncTombstone>();
 
         public TenantCrmDbContext(DbContextOptions<TenantCrmDbContext> options) : base(options) { }
@@ -301,6 +303,10 @@ namespace MomentumCRM.infrastructure.data
                 entity.Ignore(x => x.MonthlyFee);
                 entity.Ignore(x => x.PromotionName);
                 entity.Ignore(x => x.PercentOff);
+
+                // Why the promotion was offered (the Business Intelligence basis, set by Open Retention)
+                entity.Property(x => x.PromotionReason)
+                    .HasMaxLength(300);
 
                 entity.Property(x => x.Status)
                     .HasConversion<string>()
@@ -585,6 +591,30 @@ namespace MomentumCRM.infrastructure.data
                 entity.HasOne(x => x.Recipient).WithMany().HasForeignKey(x => x.RecipientId).OnDelete(DeleteBehavior.Restrict);
                 entity.HasOne(x => x.Payment).WithMany().HasForeignKey(x => x.PaymentId).OnDelete(DeleteBehavior.Restrict);
                 entity.HasIndex(x => new { x.RecipientId, x.Status, x.IsRead });
+            });
+
+            // Customer actions history (Open Retention): rows are only added
+            builder.Entity<RetentionAction>(entity =>
+            {
+                entity.HasKey(x => x.RetentionActionId);
+
+                // screen-only display fields, filled in by the API
+                entity.Ignore(x => x.CustomerName);
+                entity.Ignore(x => x.PerformedByName);
+
+                entity.Property(x => x.ActionType).HasConversion<string>().HasMaxLength(20);
+                entity.Property(x => x.PromotionName).HasMaxLength(100);
+                entity.Property(x => x.PercentOff).HasPrecision(5, 2);
+                entity.Property(x => x.Reason).HasMaxLength(300).IsRequired();
+
+                entity.HasIndex(x => x.SyncId).IsUnique();
+                entity.HasIndex(x => x.PerformedAt);
+                entity.HasIndex(x => new { x.CustomerId, x.PerformedAt });
+
+                entity.HasOne(x => x.Customer).WithMany().HasForeignKey(x => x.CustomerId).OnDelete(DeleteBehavior.Restrict);
+                entity.HasOne(x => x.PerformedBy).WithMany().HasForeignKey(x => x.PerformedById).OnDelete(DeleteBehavior.Restrict);
+                entity.HasOne<Retainer>().WithMany().HasForeignKey(x => x.RetainerId).OnDelete(DeleteBehavior.Restrict);
+                entity.HasOne<Promotion>().WithMany().HasForeignKey(x => x.PromotionId).OnDelete(DeleteBehavior.Restrict);
             });
 
             builder.Entity<SyncTombstone>(entity =>

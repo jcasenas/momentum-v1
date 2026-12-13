@@ -16,6 +16,9 @@ namespace MomentumCRM.domain.entities
 
         public int? PromotionId { get; set; }     // optional discount
 
+        // Why the promotion was offered: the Business Intelligence data behind it (set by Open Retention). Saved, max 300.
+        public string? PromotionReason { get; set; }
+
         public DateTime StartDate { get; set; } = DateTime.UtcNow.Date;
 
         public DateTime? EndDate { get; set; }    // null = ongoing

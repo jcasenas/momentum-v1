@@ -16,7 +16,7 @@ namespace MomentumCRM.UserControls
 {
     public partial class PromotionsScreen : ScreenBase, ISearchable
     {
-        private static readonly string[] StatusFilter = { "All promotions", "Active", "Inactive" };
+        private static readonly string[] StatusFilter = { "All promotions", "Active", "Inactive", "Archived" };
 
         private PromotionClient _client;
         private AgreementClient _agreements;
@@ -84,7 +84,7 @@ namespace MomentumCRM.UserControls
 
         private async Task LoadAsync()
         {
-            var result = await _client.ListAsync(false);
+            var result = await _client.ListAsync(false, true);
             if (!IsAlive) return;
             if (!result.Success) ShowError(result.Error, "Promotions");
 
@@ -100,14 +100,14 @@ namespace MomentumCRM.UserControls
 
             _shown = _all
                 .Where(x => term == "" || x.Name.IndexOf(term, StringComparison.OrdinalIgnoreCase) >= 0)
-                .Where(x => status == null || (x.IsActive ? "Active" : "Inactive") == status)
+                .Where(x => status == "Archived" ? x.IsArchived : !x.IsArchived && (status == null || (x.IsActive ? "Active" : "Inactive") == status))
                 .ToList();
 
             grid.Rows.Clear();
             if (_shown.Count > 0) grid.Rows.Add(_shown.Count);
             grid.ClearSelection();
 
-            int active = _all.Count(x => x.IsActive);
+            int active = _all.Count(x => x.IsActive && !x.IsArchived);
             lblCardCount.Text = active + " active promotions";
             lblFooter.Text = "Showing " + _shown.Count + " promotions";
         }
@@ -158,7 +158,7 @@ namespace MomentumCRM.UserControls
                 Painter.DrawTile(g, new Rectangle(cell.X + 16, cell.Y + (cell.Height - 34) / 2, 34, 34), "%");
                 var top = new Rectangle(cell.X + 60, cell.Y + 10, cell.Width - 66, 20);
                 var bottom = new Rectangle(cell.X + 60, cell.Y + 30, cell.Width - 66, 18);
-                Painter.DrawText(g, item.Name, F.M(10.5f), item.IsActive ? Theme.InkBlue : Theme.StormBlue, top, StringAlignment.Near, StringAlignment.Center);
+                Painter.DrawText(g, item.Name, F.M(10.5f), item.IsActive && !item.IsArchived ? Theme.InkBlue : Theme.StormBlue, top, StringAlignment.Near, StringAlignment.Center);
                 Painter.DrawText(g, "PROMO-" + item.PromotionId.ToString("000"), F.R(8.5f), Theme.StormBlue, bottom, StringAlignment.Near, StringAlignment.Center);
             }
             else if (column == "percent")
@@ -180,11 +180,18 @@ namespace MomentumCRM.UserControls
             }
             else if (column == "active")
             {
-                Rectangle toggle = ToggleRect(cell.Height);
-                toggle.Offset(cell.Location);
-                Painter.DrawToggle(g, toggle, item.IsActive);
-                var label = new Rectangle(toggle.Right + 8, cell.Y, cell.Width - 70, cell.Height);
-                Painter.DrawText(g, item.IsActive ? "Active" : "Inactive", F.R(9f), Theme.StormBlue, label, StringAlignment.Near, StringAlignment.Center);
+                if (item.IsArchived)
+                {
+                    Painter.DrawBadge(g, cell, "Archived", Theme.Frost, Theme.StormBlue);
+                }
+                else
+                {
+                    Rectangle toggle = ToggleRect(cell.Height);
+                    toggle.Offset(cell.Location);
+                    Painter.DrawToggle(g, toggle, item.IsActive);
+                    var label = new Rectangle(toggle.Right + 8, cell.Y, cell.Width - 70, cell.Height);
+                    Painter.DrawText(g, item.IsActive ? "Active" : "Inactive", F.R(9f), Theme.StormBlue, label, StringAlignment.Near, StringAlignment.Center);
+                }
             }
             else if (column == "actions")
             {
@@ -192,14 +199,15 @@ namespace MomentumCRM.UserControls
                 ActionRects(cell.Width, cell.Height, out edit, out delete);
                 edit.Offset(cell.Location);
                 delete.Offset(cell.Location);
-                Painter.DrawButton(g, edit, "Edit", ButtonKind.Outline, false, true, F.B(9f));
-                Painter.DrawButton(g, delete, "Delete", ButtonKind.Danger, false, true, F.B(9f));
+                // an archived promotion can only be restored; it is not edited
+                if (!item.IsArchived) Painter.DrawButton(g, edit, "Edit", ButtonKind.Outline, false, true, F.B(9f));
+                Painter.DrawButton(g, delete, item.IsArchived ? "Restore" : "Archive", item.IsArchived ? ButtonKind.Primary : ButtonKind.Outline, false, true, F.B(9f));
             }
         }
 
         private bool IsOverToggle(int col, int row, int x, int y)
         {
-            if (col < 0 || row < 0 || row >= _shown.Count || grid.Columns[col].Name != "active") return false;
+            if (col < 0 || row < 0 || row >= _shown.Count || grid.Columns[col].Name != "active" || _shown[row].IsArchived) return false;
             var cell = grid.GetCellDisplayRectangle(col, row, false);
             return ToggleRect(cell.Height).Contains(new Point(x, y));
         }
@@ -212,7 +220,7 @@ namespace MomentumCRM.UserControls
             Rectangle edit, delete;
             ActionRects(cell.Width, cell.Height, out edit, out delete);
             var point = new Point(x, y);
-            if (edit.Contains(point)) { isEdit = true; return true; }
+            if (edit.Contains(point) && !_shown[row].IsArchived) { isEdit = true; return true; }
             if (delete.Contains(point)) return true;
             return false;
         }
@@ -241,7 +249,7 @@ namespace MomentumCRM.UserControls
             else if (column == "actions" && IsOverAction(e.ColumnIndex, e.RowIndex, e.X, e.Y, out bool isEdit))
             {
                 if (isEdit) await OpenDialogAsync(item);
-                else await DeleteAsync(item);
+                else await ArchiveAsync(item);
             }
         }
 
@@ -254,17 +262,22 @@ namespace MomentumCRM.UserControls
             }
         }
 
-        private async Task DeleteAsync(Promotion item)
+        // Promotions are never deleted. Archive switches it off and hides it from the retainer list; Restore brings it back (still switched off).
+        private async Task ArchiveAsync(Promotion item)
         {
-            string question = "Delete \"" + item.Name + "\"? This cannot be undone.";
-            if (MessageBox.Show(question, "Delete promotion", MessageBoxButtons.YesNo) != DialogResult.Yes)
-                return;
+            bool archive = !item.IsArchived;
+            if (archive)
+            {
+                string question = "Archive \"" + item.Name + "\"? It is switched off and no longer offered. You can restore it later.";
+                if (MessageBox.Show(question, "Archive promotion", MessageBoxButtons.YesNo) != DialogResult.Yes)
+                    return;
+            }
 
-            var result = await _client.DeleteAsync(item.PromotionId);
+            var result = await _client.ArchiveAsync(item.PromotionId, archive);
             if (!IsAlive) return;
             if (!result.Success)
             {
-                ShowError(result.Error, "Delete promotion");
+                ShowError(result.Error, archive ? "Archive promotion" : "Restore promotion");
                 return;
             }
 

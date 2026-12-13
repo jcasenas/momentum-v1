@@ -81,6 +81,21 @@
     <Reference Include="System.Xml" />
   </ItemGroup>
   <ItemGroup>
+    <Compile Include="BIDashboard\DashboardView.cs" />
+    <Compile Include="BIDashboard\RetentionClient.cs" />
+    <Compile Include="BIDashboard\RetentionDialog.cs">
+      <SubType>Form</SubType>
+    </Compile>
+    <Compile Include="BIDashboard\RetentionDialog.Designer.cs">
+      <DependentUpon>RetentionDialog.cs</DependentUpon>
+    </Compile>
+    <Compile Include="BIDashboard\RetentionHistoryDialog.cs">
+      <SubType>Form</SubType>
+    </Compile>
+    <Compile Include="BIDashboard\RetentionHistoryDialog.Designer.cs">
+      <DependentUpon>RetentionHistoryDialog.cs</DependentUpon>
+    </Compile>
+    <Compile Include="BIDashboard\RetentionReasons.cs" />
     <Compile Include="ContentDeliverableApproval\DeliverableReviewDialog.cs">
       <SubType>Form</SubType>
     </Compile>
@@ -90,6 +105,8 @@
     <Compile Include="Form1.Designer.cs">
       <DependentUpon>Form1.cs</DependentUpon>
     </Compile>
+    <Compile Include="ReportGeneration\ReportBuilder.cs" />
+    <Compile Include="ReportGeneration\ReportTable.cs" />
     <Compile Include="UserManagement\AgencyDialog.cs">
       <SubType>Form</SubType>
     </Compile>
@@ -242,7 +259,6 @@
     <Compile Include="ReportGeneration\ReportPdf.cs" />
     <Compile Include="Shared\Helpers\TextUtil.cs" />
     <Compile Include="Shared\Helpers\Theme.cs" />
-    <Compile Include="BIDashboard\DashboardDto.cs" />
     <Compile Include="Shared\ErrorResponse.cs" />
     <Compile Include="SubscriptionAndTerms\FeaturesDto.cs" />
     <Compile Include="UserManagement\LoginResponse.cs" />
@@ -252,7 +268,6 @@
     <Compile Include="PaymentRecording\PaymentLedgerDto.cs" />
     <Compile Include="PaymentRecording\PaymentPolicyDto.cs" />
     <Compile Include="SubscriptionAndTerms\PlatformDto.cs" />
-    <Compile Include="ReportGeneration\ReportDto.cs" />
     <Compile Include="Shared\SyncStatusDto.cs" />
     <Compile Include="UserManagement\UserSession.cs" />
     <Compile Include="Program.cs" />

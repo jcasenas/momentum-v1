@@ -1,55 +1,17 @@
-﻿using System.Text.RegularExpressions;
-using Microsoft.EntityFrameworkCore;
-using MomentumCRM.domain.dtos;
+﻿using System;
+using System.Collections.Generic;
+using System.Linq;
+using System.Text.RegularExpressions;
+using MomentumCRM.domain.entities;
 using MomentumCRM.domain.enums;
-using MomentumCRM.infrastructure.data;
-using MomentumCRM.infrastructure.repositories;
+using MomentumCRM.Models;
 
-namespace MomentumCRM.api.services
+namespace MomentumCRM.Helpers
 {
-    // Builds the reports from the same repositories the screens use.
-    // Admin can pick a branch (or all); a Manager only ever gets their own branch.
-    public class ReportService
+    // Turns the entity lists the Reports API returns into the table, totals line and insights of each report.
+    // The API already filtered them to the period and the branch; this only decides how they read.
+    public static class ReportBuilder
     {
-        public static readonly string[] Kinds = { "payments", "interactions", "production", "contracts", "requests", "customers" };
-
-        private readonly UserSession _session;
-        private readonly TenantCrmDbContext _ctx;
-
-        public ReportService(TenantCrmDbContext ctx, UserSession session)
-        {
-            _ctx = ctx;
-            _session = session;
-        }
-
-        public ReportDto? Build(string kind, DateTime from, DateTime to, int? requestedBranchId)
-        {
-            int? branch = _session.Role == Role.Admin ? requestedBranchId : _session.BranchId;
-            from = from.Date;
-            to = to.Date;
-
-            ReportDto? report;
-            switch (kind.ToLower())
-            {
-                case "payments": report = Payments(from, to, branch); break;
-                case "interactions": report = Interactions(from, to, branch); break;
-                case "production": report = Production(from, to, branch); break;
-                case "contracts": report = Contracts(from, to, branch); break;
-                case "requests": report = Requests(from, to, branch); break;
-                case "customers": report = Customers(branch); break;   // the Dashboard's "Customers by status" table (no date range)
-                default: return null;
-            }
-
-            report.Subtitle = from.ToString("MMM d, yyyy") + " to " + to.ToString("MMM d, yyyy");
-            return report;
-        }
-
-        private static bool InRange(DateTime date, DateTime from, DateTime to)
-        {
-            return date.Date >= from && date.Date <= to;
-        }
-
-        // Times are saved in UTC; reports show local dates
         private static DateTime Local(DateTime utc)
         {
             return DateTime.SpecifyKind(utc, DateTimeKind.Utc).ToLocalTime();
@@ -68,10 +30,10 @@ namespace MomentumCRM.api.services
         // "InEditing" -> "In Editing"
         private static string Spaced(string value)
         {
-            return Regex.Replace(value, "(?<!^)([A-Z])", " $1");
+            return Regex.Replace(value ?? "", "(?<!^)([A-Z])", " $1");
         }
 
-        private static string Short(string? text, int length)
+        private static string Short(string text, int length)
         {
             string one = (text ?? "").Replace("\r", " ").Replace("\n", " ");
             return one.Length > length ? one.Substring(0, length) + "..." : one;
@@ -82,41 +44,35 @@ namespace MomentumCRM.api.services
             return whole <= 0 ? "0%" : (part * 100.0 / whole).ToString("0") + "%";
         }
 
-        // The most common non-empty value and how many times it appears
-        private static (string Name, int Count) MostCommon(IEnumerable<string?> values)
+        // The most common non-empty value and how many times it appears (Key null, Value 0 when there is none)
+        private static KeyValuePair<string, int> MostCommon(IEnumerable<string> values)
         {
-            var top = values.Where(v => !string.IsNullOrWhiteSpace(v))
-                            .GroupBy(v => v!)
-                            .Select(g => (Name: g.Key, Count: g.Count()))
-                            .OrderByDescending(x => x.Count)
-                            .FirstOrDefault();
-            return top;
+            return values.Where(v => !string.IsNullOrWhiteSpace(v))
+                         .GroupBy(v => v)
+                         .Select(g => new KeyValuePair<string, int>(g.Key, g.Count()))
+                         .OrderByDescending(x => x.Value)
+                         .FirstOrDefault();
         }
 
-        // ---------- payments received (by the date they were paid) ----------
-        private ReportDto Payments(DateTime from, DateTime to, int? branch)
+        // ---------- payments received ----------
+        public static ReportTable Payments(List<Payment> rows)
         {
-            var rows = new PaymentRepository(_ctx).GetPayments(branch)
-                .Where(p => InRange(p.PaidDate, from, to))
-                .OrderBy(p => p.PaidDate)
-                .ToList();
-
             var paid = rows.Where(p => p.Status == PaymentStatus.Paid).ToList();
-            return new ReportDto
+            return new ReportTable
             {
                 Title = "Payments received",
                 Columns = new List<string> { "Month", "Customer", "Tier", "Amount (PHP)", "Paid date", "Recorded by", "Status", "Void details" },
                 Rows = rows.Select(p => new List<string>
                 {
                     p.ForMonth.ToString("yyyy-MM"),
-                    p.Retainer?.Customer?.Name ?? "",
-                    p.Retainer?.Tier?.Name ?? "",
+                    p.CustomerName ?? "",
+                    p.TierName ?? "",
                     Money(p.Amount),
                     Day(p.PaidDate),
-                    p.RecordedBy?.FullName ?? "",
+                    p.RecordedByName ?? "",
                     p.Status.ToString(),
                     p.Status == PaymentStatus.Voided
-                        ? "Voided by " + (p.VoidedBy?.FullName ?? "unknown") + (string.IsNullOrWhiteSpace(p.VoidReason) ? "" : ": " + p.VoidReason)
+                        ? "Voided by " + (p.VoidedByName ?? "unknown") + (string.IsNullOrWhiteSpace(p.VoidReason) ? "" : ": " + p.VoidReason)
                         : ""
                 }).ToList(),
                 Summary = paid.Count + " payments received, total PHP " + Money(paid.Sum(p => p.Amount))
@@ -125,7 +81,7 @@ namespace MomentumCRM.api.services
             };
         }
 
-        private static List<string> PaymentInsights(List<domain.entities.Payment> rows, List<domain.entities.Payment> paid)
+        private static List<string> PaymentInsights(List<Payment> rows, List<Payment> paid)
         {
             var list = new List<string>();
             if (paid.Count == 0)
@@ -137,9 +93,9 @@ namespace MomentumCRM.api.services
             decimal total = paid.Sum(p => p.Amount);
             var largest = paid.OrderByDescending(p => p.Amount).First();
             list.Add("The average payment is PHP " + Money(total / paid.Count) + ". The largest is PHP " + Money(largest.Amount)
-                     + " from " + (largest.Retainer?.Customer?.Name ?? "a customer") + ".");
+                     + " from " + (largest.CustomerName ?? "a customer") + ".");
 
-            var byCustomer = paid.GroupBy(p => p.Retainer?.Customer?.Name ?? "Unknown")
+            var byCustomer = paid.GroupBy(p => p.CustomerName ?? "Unknown")
                                  .Select(g => new { Name = g.Key, Sum = g.Sum(p => p.Amount) })
                                  .OrderByDescending(x => x.Sum).First();
             list.Add(byCustomer.Name + " paid the most: PHP " + Money(byCustomer.Sum) + " (" + (total == 0 ? "0" : (byCustomer.Sum * 100 / total).ToString("0")) + "% of the total).");
@@ -154,41 +110,41 @@ namespace MomentumCRM.api.services
             return list;
         }
 
-        // ---------- inquiries, complaints and feedback (by the date they were logged) ----------
-        private ReportDto Interactions(DateTime from, DateTime to, int? branch)
+        // ---------- inquiries, complaints and feedback ----------
+        // A complaint is Feedback with a Negative sentiment
+        private static string KindOf(CustomerInteraction i)
         {
-            var repo = new InteractionRepository(_ctx);
-            var all = new List<(string Type, domain.entities.CustomerInteraction Item)>();
-            foreach (InteractionKind kind in Enum.GetValues<InteractionKind>())
-                foreach (var i in repo.GetAll(kind, branch))
-                    all.Add((kind.ToString(), i));
+            if (i.Type.ToString() == "Inquiry") return "Inquiry";
+            return i.Sentiment.ToString() == "Negative" ? "Complaint" : "Feedback";
+        }
 
-            var rows = all.Where(x => InRange(Local(x.Item.DateLogged), from, to)).OrderBy(x => x.Item.DateLogged).ToList();
-            int open = rows.Count(x => x.Item.Status != InteractionStatus.Resolved);
+        public static ReportTable Interactions(List<CustomerInteraction> rows)
+        {
+            int open = rows.Count(i => i.Status != InteractionStatus.Resolved);
 
-            return new ReportDto
+            return new ReportTable
             {
                 Title = "Customer interactions",
                 Columns = new List<string> { "Date", "Type", "Customer", "Subject", "Rating", "Status", "Logged by", "Resolved by" },
-                Rows = rows.Select(x => new List<string>
+                Rows = rows.Select(i => new List<string>
                 {
-                    Day(Local(x.Item.DateLogged)),
-                    x.Type,
-                    x.Item.Customer?.Name ?? "",
-                    x.Item.Subject,
-                    x.Item.Rating?.ToString() ?? "",
-                    Spaced(x.Item.Status.ToString()),
-                    x.Item.LoggedBy?.FullName ?? "",
-                    x.Item.ResolvedBy?.FullName ?? ""
+                    Day(Local(i.DateLogged)),
+                    KindOf(i),
+                    i.CustomerName ?? "",
+                    i.Subject,
+                    i.Rating.HasValue ? i.Rating.Value.ToString() : "",
+                    Spaced(i.Status.ToString()),
+                    i.LoggedByName ?? "",
+                    i.ResolvedByName ?? ""
                 }).ToList(),
-                Summary = rows.Count + " interactions: " + rows.Count(x => x.Type == "Inquiry") + " inquiries, "
-                        + rows.Count(x => x.Type == "Complaint") + " complaints, " + rows.Count(x => x.Type == "Feedback")
+                Summary = rows.Count + " interactions: " + rows.Count(i => KindOf(i) == "Inquiry") + " inquiries, "
+                        + rows.Count(i => KindOf(i) == "Complaint") + " complaints, " + rows.Count(i => KindOf(i) == "Feedback")
                         + " feedback. " + open + " not resolved yet.",
-                Insights = InteractionInsights(rows.Select(x => (x.Type, x.Item)).ToList(), open)
+                Insights = InteractionInsights(rows, open)
             };
         }
 
-        private static List<string> InteractionInsights(List<(string Type, domain.entities.CustomerInteraction Item)> rows, int open)
+        private static List<string> InteractionInsights(List<CustomerInteraction> rows, int open)
         {
             var list = new List<string>();
             if (rows.Count == 0)
@@ -197,44 +153,39 @@ namespace MomentumCRM.api.services
                 return list;
             }
 
-            int complaints = rows.Count(x => x.Type == "Complaint");
+            int complaints = rows.Count(i => KindOf(i) == "Complaint");
             list.Add("Complaints make up " + Pct(complaints, rows.Count) + " of the " + rows.Count + " entries.");
             list.Add(open == 0 ? "Everything logged in this period has been resolved."
                                : open + " of " + rows.Count + " (" + Pct(open, rows.Count) + ") are not resolved yet.");
 
-            var rated = rows.Where(x => x.Item.Rating.HasValue).ToList();
+            var rated = rows.Where(i => i.Rating.HasValue).ToList();
             if (rated.Count > 0)
-                list.Add("The average rating is " + rated.Average(x => (double)x.Item.Rating!.Value).ToString("0.0") + " from " + rated.Count + " rated "
+                list.Add("The average rating is " + rated.Average(i => (double)i.Rating.Value).ToString("0.0") + " from " + rated.Count + " rated "
                          + (rated.Count == 1 ? "entry." : "entries."));
 
-            var top = MostCommon(rows.Select(x => x.Item.Customer?.Name));
-            if (top.Count > 1) list.Add(top.Name + " logged the most: " + top.Count + " entries.");
+            var top = MostCommon(rows.Select(i => i.CustomerName));
+            if (top.Value > 1) list.Add(top.Key + " logged the most: " + top.Value + " entries.");
             return list;
         }
 
-        // ---------- production (by the date the deliverable was created) ----------
-        private ReportDto Production(DateTime from, DateTime to, int? branch)
+        // ---------- production ----------
+        public static ReportTable Production(List<Deliverable> rows)
         {
-            var rows = new ProductionRepository(_ctx).GetAll(branch, null)
-                .Where(d => InRange(Local(d.CreatedAt), from, to))
-                .OrderBy(d => d.CreatedAt)
-                .ToList();
-
-            return new ReportDto
+            return new ReportTable
             {
                 Title = "Production output",
                 Columns = new List<string> { "Created", "Customer", "Platforms", "Title", "Videographer", "Editor", "Caption writer", "Status", "Posting date" },
                 Rows = rows.Select(d => new List<string>
                 {
                     Day(Local(d.CreatedAt)),
-                    d.ContentRequest?.Customer?.Name ?? "",
+                    d.CustomerName ?? "",
                     string.Join(", ", d.Platforms.OrderBy(p => p.Platform).Select(p => p.Platform.ToString())),
                     d.Title ?? "",
-                    d.Videographer?.FullName ?? "",
-                    d.Editor?.FullName ?? "",
-                    d.SocialMediaManager?.FullName ?? "",
+                    d.VideographerName ?? "",
+                    d.EditorName ?? "",
+                    d.SocialMediaManagerName ?? "",
                     Spaced(d.Status.ToString()),
-                    d.Platforms.Any(p => p.PostAt != null) ? Day(d.Platforms.Where(p => p.PostAt != null).Min(p => p.PostAt!.Value)) : ""
+                    d.Platforms.Any(p => p.PostAt != null) ? Day(d.Platforms.Where(p => p.PostAt != null).Min(p => p.PostAt.Value)) : ""
                 }).ToList(),
                 Summary = rows.Count + " deliverables, " + rows.Count(d => d.Status == DeliverableStatus.Scheduled) + " scheduled, "
                         + rows.Count(d => d.Status != DeliverableStatus.Scheduled) + " still in production",
@@ -242,7 +193,7 @@ namespace MomentumCRM.api.services
             };
         }
 
-        private static List<string> ProductionInsights(List<domain.entities.Deliverable> rows)
+        private static List<string> ProductionInsights(List<Deliverable> rows)
         {
             var list = new List<string>();
             if (rows.Count == 0)
@@ -252,8 +203,8 @@ namespace MomentumCRM.api.services
             }
 
             var platform = MostCommon(rows.SelectMany(d => d.Platforms.Select(p => p.Platform.ToString())));
-            if (platform.Count > 0)
-                list.Add(platform.Name + " is the most used platform: " + platform.Count + " of " + rows.Count + " deliverables (" + Pct(platform.Count, rows.Count) + ").");
+            if (platform.Value > 0)
+                list.Add(platform.Key + " is the most used platform: " + platform.Value + " of " + rows.Count + " deliverables (" + Pct(platform.Value, rows.Count) + ").");
 
             int multi = rows.Count(d => d.Platforms.Count > 1);
             if (multi > 0) list.Add(multi + " of " + rows.Count + " (" + Pct(multi, rows.Count) + ") are posted on more than one platform.");
@@ -262,30 +213,25 @@ namespace MomentumCRM.api.services
             list.Add(scheduled + " of " + rows.Count + " (" + Pct(scheduled, rows.Count) + ") are scheduled for posting.");
 
             var waiting = MostCommon(rows.Where(d => d.Status != DeliverableStatus.Scheduled).Select(d => Spaced(d.Status.ToString())));
-            if (waiting.Count > 0) list.Add("Most unfinished work is at " + waiting.Name + " (" + waiting.Count + ").");
+            if (waiting.Value > 0) list.Add("Most unfinished work is at " + waiting.Key + " (" + waiting.Value + ").");
 
-            var people = rows.SelectMany(d => new[] { d.Videographer?.FullName, d.Editor?.FullName, d.SocialMediaManager?.FullName });
+            var people = rows.SelectMany(d => new[] { d.VideographerName, d.EditorName, d.SocialMediaManagerName });
             var busiest = MostCommon(people);
-            if (busiest.Count > 1) list.Add(busiest.Name + " is on the most deliverables: " + busiest.Count + ".");
+            if (busiest.Value > 1) list.Add(busiest.Key + " is on the most deliverables: " + busiest.Value + ".");
             return list;
         }
 
-        // ---------- Active contracts ending in the range (the range is the expiry date) ----------
-        private ReportDto Contracts(DateTime from, DateTime to, int? branch)
+        // ---------- Active contracts ending in the period ----------
+        public static ReportTable Contracts(List<Contract> rows)
         {
             DateTime today = DateTime.Today;
-            var rows = new AgreementRepository(_ctx).GetContracts(branch)
-                .Where(c => c.Status == ContractStatus.Active && InRange(c.ExpiryDate, from, to))
-                .OrderBy(c => c.ExpiryDate)
-                .ToList();
-
-            return new ReportDto
+            return new ReportTable
             {
                 Title = "Contracts expiring",
                 Columns = new List<string> { "Customer", "Version", "Signed", "Expires", "Days left", "Status" },
                 Rows = rows.Select(c => new List<string>
                 {
-                    c.Customer?.Name ?? "",
+                    c.CustomerName ?? "",
                     "v" + c.Version,
                     Day(c.SignedDate),
                     Day(c.ExpiryDate),
@@ -297,7 +243,7 @@ namespace MomentumCRM.api.services
             };
         }
 
-        private static List<string> ContractInsights(List<domain.entities.Contract> rows, DateTime today)
+        private static List<string> ContractInsights(List<Contract> rows, DateTime today)
         {
             var list = new List<string>();
             if (rows.Count == 0)
@@ -308,7 +254,7 @@ namespace MomentumCRM.api.services
 
             var first = rows[0];
             int days = (first.ExpiryDate.Date - today).Days;
-            list.Add("The first to end is " + (first.Customer?.Name ?? "a customer") + " on " + Day(first.ExpiryDate) + " ("
+            list.Add("The first to end is " + (first.CustomerName ?? "a customer") + " on " + Day(first.ExpiryDate) + " ("
                      + (days <= 0 ? "today or already past" : days == 1 ? "in 1 day" : "in " + days + " days") + ").");
 
             int soon = rows.Count(c => (c.ExpiryDate.Date - today).Days <= 7);
@@ -317,16 +263,11 @@ namespace MomentumCRM.api.services
             return list;
         }
 
-        // ---------- every customer, grouped by status (behind the Dashboard's Customers by status chart) ----------
-        private ReportDto Customers(int? branch)
+        // ---------- every customer, grouped by status ----------
+        public static ReportTable Customers(List<Customer> rows)
         {
-            var query = _ctx.Customers.AsNoTracking().Include(c => c.Branch).Include(c => c.Manager).AsQueryable();
-            if (branch != null) query = query.Where(c => c.BranchId == branch);
-
-            var rows = query.OrderBy(c => c.Status).ThenBy(c => c.Name).ToList();
             var byStatus = rows.GroupBy(c => c.Status.ToString()).Select(g => g.Key + " " + g.Count()).ToList();
-
-            return new ReportDto
+            return new ReportTable
             {
                 Title = "Customers",
                 Columns = new List<string> { "Customer", "Status", "Content type", "Branch", "Manager", "Email", "Added" },
@@ -335,8 +276,8 @@ namespace MomentumCRM.api.services
                     c.Name,
                     c.Status.ToString(),
                     Spaced(c.ContentType.ToString()),
-                    c.Branch?.Name ?? "",
-                    c.Manager?.FullName ?? "",
+                    c.BranchName ?? "",
+                    c.ManagerName ?? "",
                     c.Email ?? "",
                     Day(c.DateAdded)
                 }).ToList(),
@@ -345,36 +286,31 @@ namespace MomentumCRM.api.services
             };
         }
 
-        // ---------- content requests (by the date they were made) ----------
-        private ReportDto Requests(DateTime from, DateTime to, int? branch)
+        // ---------- content requests ----------
+        public static ReportTable Requests(List<ContentRequest> rows)
         {
-            var rows = new ContentRequestRepository(_ctx).GetAll(branch)
-                .Where(r => InRange(Local(r.CreatedAt), from, to))
-                .OrderBy(r => r.CreatedAt)
-                .ToList();
-
-            return new ReportDto
+            return new ReportTable
             {
                 Title = "Content requests",
                 Columns = new List<string> { "Created", "Customer", "Brief", "Due date", "Requested by", "Status", "Reviewed by" },
                 Rows = rows.Select(r => new List<string>
                 {
                     Day(Local(r.CreatedAt)),
-                    r.Customer?.Name ?? "",
+                    r.CustomerName ?? "",
                     Short(r.Brief, 80),
                     r.DueDate.HasValue ? Day(r.DueDate.Value) : "",
-                    r.RequestedBy?.FullName ?? "",
+                    r.RequestedByName ?? "",
                     r.Status.ToString(),
-                    r.ReviewedBy?.FullName ?? ""
+                    r.ReviewedByName ?? ""
                 }).ToList(),
                 Summary = rows.Count + " requests: " + rows.Count(r => r.Status == ContentRequestStatus.Approved) + " approved, "
                         + rows.Count(r => r.Status == ContentRequestStatus.Pending) + " pending, "
                         + rows.Count(r => r.Status == ContentRequestStatus.Rejected) + " rejected",
-                Insights = RequestInsights(rows.Select(r => (r.Status, r.Customer?.Name)).ToList())
+                Insights = RequestInsights(rows)
             };
         }
 
-        private static List<string> RequestInsights(List<(ContentRequestStatus Status, string? Customer)> rows)
+        private static List<string> RequestInsights(List<ContentRequest> rows)
         {
             var list = new List<string>();
             if (rows.Count == 0)
@@ -390,8 +326,8 @@ namespace MomentumCRM.api.services
                 list.Add(Pct(approved, approved + rejected) + " of the reviewed requests were approved (" + approved + " of " + (approved + rejected) + ").");
             if (pending > 0) list.Add(pending + (pending == 1 ? " request is" : " requests are") + " still waiting for review.");
 
-            var customer = MostCommon(rows.Select(r => r.Customer));
-            if (customer.Count > 1) list.Add(customer.Name + " made the most requests: " + customer.Count + ".");
+            var customer = MostCommon(rows.Select(r => r.CustomerName));
+            if (customer.Value > 1) list.Add(customer.Key + " made the most requests: " + customer.Value + ".");
             return list;
         }
     }

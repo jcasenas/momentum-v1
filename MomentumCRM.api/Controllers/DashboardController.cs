@@ -2,12 +2,17 @@
 using Microsoft.AspNetCore.Mvc;
 using MomentumCRM.api.services;
 using MomentumCRM.domain.dtos;
+using MomentumCRM.domain.entities;
 using MomentumCRM.domain.enums;
 using MomentumCRM.infrastructure.data;
+using MomentumCRM.infrastructure.repositories;
 
 namespace MomentumCRM.api.Controllers
 {
-    // Admin and Manager
+    // Admin and Manager. The Dashboard is made of plain entity lists; the screen counts them.
+    // Admin can look at one branch or all (branchId); a Manager always gets their own branch.
+    // Without Business Intelligence the agency keeps the number cards and the two lists, so the
+    // chart lists (deliverables, payments, retainers) come back empty from here, not just hidden on the screen.
     [ApiController]
     [Authorize]
     [Route("api/dashboard")]
@@ -22,29 +27,120 @@ namespace MomentumCRM.api.Controllers
             _master = master;
         }
 
-        // GET api/dashboard?weeks=6&branchId=2
-        [HttpGet]
-        public ActionResult<DashboardDto> Get(int weeks = 6, int? branchId = null)
+        private static int? BranchFor(UserSession session, int? requested)
+        {
+            return session.Role == Role.Admin ? requested : session.BranchId;
+        }
+
+        private static bool Allowed(UserSession session)
+        {
+            return session.Role == Role.Admin || session.Role == Role.Manager;
+        }
+
+        // GET api/dashboard/customers?branchId=2   (Active count, new this quarter, customers by status)
+        [HttpGet("customers")]
+        public ActionResult<List<Customer>> Customers(int? branchId = null)
         {
             var session = TokenService.ReadSession(User);
-            if (session.Role != Role.Admin && session.Role != Role.Manager) return Forbid();
+            if (!Allowed(session)) return Forbid();
 
             using var ctx = _tenants.Create(session.CompanyCode, session.ServerName, session.DatabaseName);
-            var dashboard = new DashboardService(ctx, session).Build(weeks, branchId);
+            return new DashboardRepository(ctx).Customers(BranchFor(session, branchId));
+        }
 
-            // Without Business Intelligence the agency gets the number cards and the two lists only,
-            // so the chart data is cleared here and not just hidden on the screen
-            if (!PlanFeatures.For(_master, session.CompanyId).BusinessIntelligence)
+        // GET api/dashboard/requests   (Pending requests)
+        [HttpGet("requests")]
+        public ActionResult<List<ContentRequest>> Requests(int? branchId = null)
+        {
+            var session = TokenService.ReadSession(User);
+            if (!Allowed(session)) return Forbid();
+
+            using var ctx = _tenants.Create(session.CompanyCode, session.ServerName, session.DatabaseName);
+            return new DashboardRepository(ctx).PendingRequests(BranchFor(session, branchId));
+        }
+
+        // GET api/dashboard/interactions   (not Resolved yet)
+        [HttpGet("interactions")]
+        public ActionResult<List<CustomerInteraction>> Interactions(int? branchId = null)
+        {
+            var session = TokenService.ReadSession(User);
+            if (!Allowed(session)) return Forbid();
+
+            using var ctx = _tenants.Create(session.CompanyCode, session.ServerName, session.DatabaseName);
+            return new DashboardRepository(ctx).OpenInteractions(BranchFor(session, branchId));
+        }
+
+        // GET api/dashboard/contracts   (Active contracts ending within 30 days, soonest first)
+        [HttpGet("contracts")]
+        public ActionResult<List<Contract>> Contracts(int? branchId = null)
+        {
+            var session = TokenService.ReadSession(User);
+            if (!Allowed(session)) return Forbid();
+
+            using var ctx = _tenants.Create(session.CompanyCode, session.ServerName, session.DatabaseName);
+            DateTime today = DateTime.Today;
+            var list = new DashboardRepository(ctx).ExpiringContracts(today, today.AddDays(30), BranchFor(session, branchId));
+            foreach (var c in list)
             {
-                dashboard.OutputByWeek.Clear();
-                dashboard.Platforms.Clear();
-                dashboard.Pipeline.Clear();
-                dashboard.Revenue.Clear();
-                dashboard.OutputTotal = 0;
-                dashboard.RevenueTarget = 0;
-                dashboard.RevenueTotal = 0;
+                c.CustomerName = c.Customer?.Name;
+                c.Customer = null;
             }
-            return dashboard;
+            return list;
+        }
+
+        // GET api/dashboard/deliverables   (output, platforms and workflow charts; Business Intelligence)
+        [HttpGet("deliverables")]
+        public ActionResult<List<Deliverable>> Deliverables(int? branchId = null)
+        {
+            var session = TokenService.ReadSession(User);
+            if (!Allowed(session)) return Forbid();
+            if (!HasBusinessIntelligence(session)) return new List<Deliverable>();
+
+            using var ctx = _tenants.Create(session.CompanyCode, session.ServerName, session.DatabaseName);
+            var list = new DashboardRepository(ctx).Deliverables(BranchFor(session, branchId));
+            foreach (var d in list)
+                foreach (var p in d.Platforms) p.Deliverable = null;
+            return list;
+        }
+
+        // GET api/dashboard/payments   (Paid payments, last six months; Business Intelligence)
+        [HttpGet("payments")]
+        public ActionResult<List<Payment>> Payments(int? branchId = null)
+        {
+            var session = TokenService.ReadSession(User);
+            if (!Allowed(session)) return Forbid();
+            if (!HasBusinessIntelligence(session)) return new List<Payment>();
+
+            using var ctx = _tenants.Create(session.CompanyCode, session.ServerName, session.DatabaseName);
+            var firstMonth = new DateTime(DateTime.Today.Year, DateTime.Today.Month, 1).AddMonths(-5);
+            return new DashboardRepository(ctx).PaidPayments(firstMonth, BranchFor(session, branchId));
+        }
+
+        // GET api/dashboard/retainers   (Active retainers with their fee and discount, for the monthly target; Business Intelligence)
+        [HttpGet("retainers")]
+        public ActionResult<List<Retainer>> Retainers(int? branchId = null)
+        {
+            var session = TokenService.ReadSession(User);
+            if (!Allowed(session)) return Forbid();
+            if (!HasBusinessIntelligence(session)) return new List<Retainer>();
+
+            using var ctx = _tenants.Create(session.CompanyCode, session.ServerName, session.DatabaseName);
+            var list = new DashboardRepository(ctx).ActiveRetainers(BranchFor(session, branchId));
+            foreach (var r in list)
+            {
+                r.TierName = r.Tier?.Name;
+                r.MonthlyFee = r.Tier?.MonthlyFee ?? 0;
+                r.PromotionName = r.Promotion?.Name;
+                r.PercentOff = r.Promotion?.PercentOff ?? 0;
+                r.Tier = null;
+                r.Promotion = null;
+            }
+            return list;
+        }
+
+        private bool HasBusinessIntelligence(UserSession session)
+        {
+            return PlanFeatures.For(_master, session.CompanyId).BusinessIntelligence;
         }
     }
 }

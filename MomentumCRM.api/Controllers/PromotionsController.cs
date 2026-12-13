@@ -11,6 +11,7 @@ using MomentumCRM.infrastructure.repositories;
 namespace MomentumCRM.api.Controllers
 {
     // Admin and Manager can read promotions (for the retainer dropdown). Only Admin can change them.
+    // Promotions are never deleted: they are archived, and not while an Active retainer uses them.
     [ApiController]
     [Authorize]
     [Route("api/promotions")]
@@ -23,15 +24,18 @@ namespace MomentumCRM.api.Controllers
             _tenants = tenants;
         }
 
-        // GET api/promotions?activeOnly=true
+        // GET api/promotions?activeOnly=true&includeArchived=false
         [HttpGet]
-        public ActionResult<List<Promotion>> List(bool activeOnly)
+        public ActionResult<List<Promotion>> List(bool activeOnly, bool includeArchived = false)
         {
             var session = TokenService.ReadSession(User);
             if (session.Role == Role.Staff) return Forbid();
 
             using var ctx = _tenants.Create(session.CompanyCode, session.ServerName, session.DatabaseName);
-            return new PromotionRepository(ctx).GetAll(activeOnly).Select(ForScreen).ToList();
+            return new PromotionRepository(ctx).GetAll(activeOnly)
+                .Where(p => includeArchived || !p.IsArchived)
+                .Select(ForScreen)
+                .ToList();
         }
 
         // POST api/promotions   (returns the new id)
@@ -54,7 +58,8 @@ namespace MomentumCRM.api.Controllers
                 StartDate = x.StartDate.Date,
                 EndDate = x.EndDate.Date,
                 RetainerTierId = x.RetainerTierId,
-                IsActive = x.IsActive
+                IsActive = x.IsActive,
+                IsArchived = false
             });
         }
 
@@ -70,6 +75,7 @@ namespace MomentumCRM.api.Controllers
 
             var p = repo.Find(id);
             if (p == null) return NotFound();
+            if (p.IsArchived) return Conflict(new ErrorResponse { Errors = new List<string> { "This promotion is archived. Restore it before editing." } });
 
             var errors = Problems(repo, x);
             if (errors.Count > 0) return BadRequest(new ErrorResponse { Errors = errors });
@@ -96,15 +102,18 @@ namespace MomentumCRM.api.Controllers
 
             var p = repo.Find(id);
             if (p == null) return NotFound();
+            if (p.IsArchived) return Conflict(new ErrorResponse { Errors = new List<string> { "This promotion is archived. Restore it first." } });
 
             p.IsActive = isActive;
             repo.Save();
             return NoContent();
         }
 
-        // DELETE api/promotions/4
-        [HttpDelete("{id}")]
-        public IActionResult Delete(int id)
+        // PUT api/promotions/4/archive?archived=true   (archived=false restores it)
+        // Archiving also switches the promotion off, so anything that only looks at IsActive stops offering it.
+        // Restoring leaves it switched off; the Admin switches it on again.
+        [HttpPut("{id}/archive")]
+        public IActionResult Archive(int id, bool archived)
         {
             var session = TokenService.ReadSession(User);
             if (session.Role != Role.Admin) return Forbid();
@@ -115,13 +124,32 @@ namespace MomentumCRM.api.Controllers
             var p = repo.Find(id);
             if (p == null) return NotFound();
 
-            if (repo.InUse(id))
-                return Conflict(new ErrorResponse
-                {
-                    Errors = new List<string> { "This promotion is used by retainers. Switch it off instead of deleting it." }
-                });
+            if (archived)
+            {
+                // A promotion that an Active retainer still uses can't be archived
+                var users = ctx.Retainers
+                    .Where(r => r.PromotionId == id && r.Status == RetainerStatus.Active && !r.IsArchived)
+                    .Select(r => r.Customer != null ? r.Customer.Name : "")
+                    .ToList();
 
-            repo.Remove(p);
+                if (users.Count > 0)
+                {
+                    string names = string.Join(", ", users.Where(n => n != "").Take(5));
+                    string message = users.Count + (users.Count == 1 ? " active retainer uses" : " active retainers use") + " this promotion"
+                                     + (names == "" ? "" : " (" + names + (users.Count > 5 ? ", ..." : "") + ")")
+                                     + ". Move them to another promotion or end their retainers first.";
+                    return Conflict(new ErrorResponse { Errors = new List<string> { message } });
+                }
+
+                p.IsArchived = true;
+                p.IsActive = false;
+            }
+            else
+            {
+                p.IsArchived = false;
+            }
+
+            repo.Save();
             return NoContent();
         }
 

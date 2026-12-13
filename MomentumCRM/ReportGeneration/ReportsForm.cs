@@ -18,7 +18,7 @@ namespace MomentumCRM.Forms
         private static readonly string[] Kinds = { "payments", "interactions", "production", "contracts", "requests" };
 
         private ReportClient _client;
-        private ReportDto _report;
+        private ReportTable _report;
 
         public ReportsForm()
         {
@@ -75,7 +75,7 @@ namespace MomentumCRM.Forms
 
             btnRun.Enabled = false;
             btnExport.Enabled = false;
-            ApiResponse<ReportDto> result;
+            ReportResult result;
             try
             {
                 result = await _client.GetAsync(Kinds[cboReport.SelectedIndex], dtpFrom.Value.Date, dtpTo.Value.Date, App.BranchId);

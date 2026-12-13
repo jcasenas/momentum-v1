@@ -9,6 +9,7 @@
         private System.Windows.Forms.Label lblTitle;
         private System.Windows.Forms.Label lblSubtitle;
         private System.Windows.Forms.ComboBox cboPeriod;
+        private System.Windows.Forms.Button btnActions;
         private System.Windows.Forms.Button btnReports;
         private System.Windows.Forms.Panel scrollPanel;
         private System.Windows.Forms.Panel statsHost;
@@ -38,6 +39,7 @@
             this.lblTitle = new System.Windows.Forms.Label();
             this.lblSubtitle = new System.Windows.Forms.Label();
             this.cboPeriod = new System.Windows.Forms.ComboBox();
+            this.btnActions = new System.Windows.Forms.Button();
             this.btnReports = new System.Windows.Forms.Button();
             this.scrollPanel = new System.Windows.Forms.Panel();
             this.statsHost = new System.Windows.Forms.Panel();
@@ -65,6 +67,7 @@
             this.headerPanel.Controls.Add(this.lblTitle);
             this.headerPanel.Controls.Add(this.lblSubtitle);
             this.headerPanel.Controls.Add(this.cboPeriod);
+            this.headerPanel.Controls.Add(this.btnActions);
             this.headerPanel.Controls.Add(this.btnReports);
             this.headerPanel.Dock = System.Windows.Forms.DockStyle.Top;
             this.headerPanel.Size = new System.Drawing.Size(1000, 110);
@@ -99,6 +102,18 @@
             this.cboPeriod.Font = new System.Drawing.Font("Segoe UI", 10.5F);
             this.cboPeriod.Location = new System.Drawing.Point(818, 34);
             this.cboPeriod.Size = new System.Drawing.Size(150, 28);
+
+            // btnActions: opens the customer actions history (outline button, left of Reports)
+            this.btnActions.Anchor = ((System.Windows.Forms.AnchorStyles)((System.Windows.Forms.AnchorStyles.Top | System.Windows.Forms.AnchorStyles.Right)));
+            this.btnActions.BackColor = System.Drawing.Color.White;
+            this.btnActions.FlatAppearance.BorderColor = System.Drawing.Color.FromArgb(48, 92, 222);
+            this.btnActions.FlatStyle = System.Windows.Forms.FlatStyle.Flat;
+            this.btnActions.Font = new System.Drawing.Font("Segoe UI", 10.5F, System.Drawing.FontStyle.Bold);
+            this.btnActions.ForeColor = System.Drawing.Color.FromArgb(48, 92, 222);
+            this.btnActions.Location = new System.Drawing.Point(528, 33);
+            this.btnActions.Size = new System.Drawing.Size(150, 30);
+            this.btnActions.Text = "Customer actions";
+            this.btnActions.UseVisualStyleBackColor = false;
 
             // btnReports: opens the Reports window (outline button, left of the period list)
             this.btnReports.Anchor = ((System.Windows.Forms.AnchorStyles)((System.Windows.Forms.AnchorStyles.Top | System.Windows.Forms.AnchorStyles.Right)));

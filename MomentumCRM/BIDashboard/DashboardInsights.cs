@@ -28,6 +28,10 @@ namespace MomentumCRM.Helpers
 
         // Columns of that table to offer as drop-down filters (up to three), by the header the API gives them
         public string[] FilterColumns = new string[0];
+
+        // Open Retention: customerId -> why they are at risk (the Business Intelligence basis for an offer).
+        // Null, or empty, means this chart has no Open Retention button.
+        public Dictionary<int, string> AtRisk;
     }
 
     public static class DashboardInsights
@@ -55,9 +59,9 @@ namespace MomentumCRM.Helpers
         }
 
         // Content output per week
-        public static ChartInsight Output(DashboardDto d)
+        public static ChartInsight Output(DashboardView d)
         {
-            var weeks = d.OutputByWeek ?? new List<WeekCountDto>();
+            var weeks = d.OutputByWeek ?? new List<WeekCount>();
             var x = new ChartInsight
             {
                 Title = "Content Output Volume",
@@ -69,7 +73,7 @@ namespace MomentumCRM.Helpers
                 From = weeks.Count > 0 ? weeks[0].WeekStart : DateTime.Today.AddDays(-42),
                 To = DateTime.Today
             };
-            foreach (WeekCountDto w in weeks) x.Rows.Add(new[] { "Week of " + w.WeekStart.ToString("MMM d"), w.Count.ToString() });
+            foreach (WeekCount w in weeks) x.Rows.Add(new[] { "Week of " + w.WeekStart.ToString("MMM d"), w.Count.ToString() });
 
             int total = weeks.Sum(w => w.Count);
             if (weeks.Count == 0 || total == 0)
@@ -80,7 +84,7 @@ namespace MomentumCRM.Helpers
             }
 
             double average = (double)total / weeks.Count;
-            WeekCountDto busiest = weeks.OrderByDescending(w => w.Count).First();
+            WeekCount busiest = weeks.OrderByDescending(w => w.Count).First();
             int latest = weeks[weeks.Count - 1].Count;
 
             string trend = "";
@@ -101,9 +105,9 @@ namespace MomentumCRM.Helpers
         }
 
         // Share of deliverables per platform
-        public static ChartInsight Platforms(DashboardDto d)
+        public static ChartInsight Platforms(DashboardView d)
         {
-            var list = d.Platforms ?? new List<LabelCountDto>();
+            var list = d.Platforms ?? new List<LabelCount>();
             var x = new ChartInsight
             {
                 Title = "Platform Distribution",
@@ -116,7 +120,7 @@ namespace MomentumCRM.Helpers
                 To = DateTime.Today
             };
             int total = list.Sum(p => p.Count);
-            foreach (LabelCountDto p in list.OrderByDescending(p => p.Count))
+            foreach (LabelCount p in list.OrderByDescending(p => p.Count))
                 x.Rows.Add(new[] { p.Label, p.Count + "  (" + Percent(p.Count, total) + ")" });
 
             if (total == 0)
@@ -126,7 +130,7 @@ namespace MomentumCRM.Helpers
                 return x;
             }
 
-            LabelCountDto top = list.OrderByDescending(p => p.Count).First();
+            LabelCount top = list.OrderByDescending(p => p.Count).First();
             x.Short = top.Label + " leads with " + Percent(top.Count, total) + " of " + total + " deliverables.";
             x.Detail.Add(top.Label + " is the most used platform: " + top.Count + " of " + total + " deliverables (" + Percent(top.Count, total) + ").");
             if (list.Count(p => p.Count > 0) == 1)
@@ -139,9 +143,9 @@ namespace MomentumCRM.Helpers
         }
 
         // Where deliverables are waiting in the workflow
-        public static ChartInsight Pipeline(DashboardDto d)
+        public static ChartInsight Pipeline(DashboardView d)
         {
-            var list = d.Pipeline ?? new List<LabelCountDto>();
+            var list = d.Pipeline ?? new List<LabelCount>();
             var x = new ChartInsight
             {
                 Title = "Workflow Bottlenecks",
@@ -153,7 +157,7 @@ namespace MomentumCRM.Helpers
                 From = DateTime.Today.AddMonths(-12),
                 To = DateTime.Today
             };
-            foreach (LabelCountDto p in list) x.Rows.Add(new[] { TextUtil.Humanize(p.Label), p.Count.ToString() });
+            foreach (LabelCount p in list) x.Rows.Add(new[] { TextUtil.Humanize(p.Label), p.Count.ToString() });
 
             // Scheduled work is finished, so it can't be a bottleneck
             var waiting = list.Where(p => !string.Equals(p.Label, "Scheduled", StringComparison.OrdinalIgnoreCase) && p.Count > 0).ToList();
@@ -165,7 +169,7 @@ namespace MomentumCRM.Helpers
                 return x;
             }
 
-            LabelCountDto worst = waiting.OrderByDescending(p => p.Count).First();
+            LabelCount worst = waiting.OrderByDescending(p => p.Count).First();
             string step = TextUtil.Humanize(worst.Label);
             x.Short = "Most work is waiting at " + step + ": " + worst.Count + " of " + open + " open.";
             x.Detail.Add(open + " deliverables are still in progress. The biggest queue is " + step + " with " + worst.Count + " (" + Percent(worst.Count, open) + ").");
@@ -177,9 +181,9 @@ namespace MomentumCRM.Helpers
         }
 
         // Revenue collected against what active retainers should bring in
-        public static ChartInsight Revenue(DashboardDto d)
+        public static ChartInsight Revenue(DashboardView d)
         {
-            var months = d.Revenue ?? new List<MonthAmountDto>();
+            var months = d.Revenue ?? new List<MonthAmount>();
             var x = new ChartInsight
             {
                 Title = "Monthly Retainer Revenue vs Target",
@@ -191,7 +195,7 @@ namespace MomentumCRM.Helpers
                 From = months.Count > 0 ? months[0].Month : new DateTime(DateTime.Today.Year, DateTime.Today.Month, 1).AddMonths(-5),
                 To = DateTime.Today
             };
-            foreach (MonthAmountDto m in months)
+            foreach (MonthAmount m in months)
                 x.Rows.Add(new[] { m.Month.ToString("MMMM yyyy"), Php(m.Amount) + "  (" + Percent((double)m.Amount, (double)d.RevenueTarget) + ")" });
             x.Rows.Add(new[] { "Target a month", Php(d.RevenueTarget) });
 
@@ -203,8 +207,8 @@ namespace MomentumCRM.Helpers
             }
 
             decimal average = d.RevenueTotal / months.Count;
-            MonthAmountDto best = months.OrderByDescending(m => m.Amount).First();
-            MonthAmountDto last = months[months.Count - 1];
+            MonthAmount best = months.OrderByDescending(m => m.Amount).First();
+            MonthAmount last = months[months.Count - 1];
             string against = d.RevenueTarget > 0 ? Percent((double)average, (double)d.RevenueTarget) + " of target" : "no target yet";
 
             x.Short = "Averaging " + Php(average) + " a month, " + against + ".";
@@ -230,9 +234,9 @@ namespace MomentumCRM.Helpers
         }
 
         // Contracts about to end
-        public static ChartInsight Contracts(DashboardDto d)
+        public static ChartInsight Contracts(DashboardView d)
         {
-            var list = d.ExpiringContracts ?? new List<ExpiringContractDto>();
+            var list = d.ExpiringContracts ?? new List<ExpiringContract>();
             var x = new ChartInsight
             {
                 Title = "Contracts expiring within 30 days",
@@ -243,7 +247,7 @@ namespace MomentumCRM.Helpers
                 From = DateTime.Today,
                 To = DateTime.Today.AddDays(30)
             };
-            foreach (ExpiringContractDto c in list.OrderBy(c => c.DaysLeft))
+            foreach (ExpiringContract c in list.OrderBy(c => c.DaysLeft))
                 x.Rows.Add(new[] { c.CustomerName, c.ExpiryDate.ToString("MMM d") + "  (" + Days(c.DaysLeft) + ")" });
 
             if (list.Count == 0)
@@ -253,7 +257,7 @@ namespace MomentumCRM.Helpers
                 return x;
             }
 
-            ExpiringContractDto next = list.OrderBy(c => c.DaysLeft).First();
+            ExpiringContract next = list.OrderBy(c => c.DaysLeft).First();
             int urgent = list.Count(c => c.DaysLeft <= 7);
             x.Short = "Next to end: " + next.CustomerName + " in " + Days(next.DaysLeft) + ".";
             x.Detail.Add(list.Count + (list.Count == 1 ? " contract ends" : " contracts end") + " within 30 days. The first is " + next.CustomerName + " on " + next.ExpiryDate.ToString("MMM d") + ".");
@@ -320,9 +324,9 @@ namespace MomentumCRM.Helpers
         }
 
         // Customers by status
-        public static ChartInsight Portfolio(DashboardDto d)
+        public static ChartInsight Portfolio(DashboardView d)
         {
-            var list = d.CustomerStatuses ?? new List<LabelCountDto>();
+            var list = d.CustomerStatuses ?? new List<LabelCount>();
             var x = new ChartInsight
             {
                 Title = "Customers by status",
@@ -335,7 +339,7 @@ namespace MomentumCRM.Helpers
                 To = DateTime.Today
             };
             int total = list.Sum(s => s.Count);
-            foreach (LabelCountDto s in list) x.Rows.Add(new[] { s.Label, s.Count + "  (" + Percent(s.Count, total) + ")" });
+            foreach (LabelCount s in list) x.Rows.Add(new[] { s.Label, s.Count + "  (" + Percent(s.Count, total) + ")" });
 
             if (total == 0)
             {

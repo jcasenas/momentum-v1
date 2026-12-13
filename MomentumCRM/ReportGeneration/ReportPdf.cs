@@ -23,7 +23,7 @@ namespace MomentumCRM.Helpers
         private const double FooterTop = PageHeight - Margin - 24;
         private const double ContentBottom = FooterTop - 10;
 
-        public static void Save(ReportDto report, string companyName, string preparedBy, string path)
+        public static void Save(ReportTable report, string companyName, string preparedBy, string path)
         {
             XFont body = new XFont("Arial", 8, XFontStyle.Regular);
             XFont head = new XFont("Arial", 7.5, XFontStyle.Bold);
@@ -197,7 +197,7 @@ namespace MomentumCRM.Helpers
 
         // Each column starts at the width of its widest text (first 300 rows, at most 190 points), never narrower than its heading,
         // then all are stretched or squeezed to the page. Long text wraps in its cell instead of being cut.
-        private static double[] ColumnWidths(XGraphics gfx, ReportDto report, XFont body, XFont head, double available)
+        private static double[] ColumnWidths(XGraphics gfx, ReportTable report, XFont body, XFont head, double available)
         {
             int n = report.Columns.Count;
             var widths = new double[n];

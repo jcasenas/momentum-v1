@@ -759,6 +759,9 @@ namespace MomentumCRM.infrastructure.Migrations.Tenant
                     b.Property<bool>("IsActive")
                         .HasColumnType("bit");
 
+                    b.Property<bool>("IsArchived")
+                        .HasColumnType("bit");
+
                     b.Property<bool>("IsSynced")
                         .HasColumnType("bit");
 
@@ -817,6 +820,10 @@ namespace MomentumCRM.infrastructure.Migrations.Tenant
 
                     b.Property<int?>("PromotionId")
                         .HasColumnType("int");
+
+                    b.Property<string>("PromotionReason")
+                        .HasMaxLength(300)
+                        .HasColumnType("nvarchar(300)");
 
                     b.Property<int>("RetainerTierId")
                         .HasColumnType("int");
@@ -898,6 +905,75 @@ namespace MomentumCRM.infrastructure.Migrations.Tenant
 
                             t.HasCheckConstraint("CK_RetainerTiers_Videos", "[VideosPerMonth] > 0");
                         });
+                });
+
+            modelBuilder.Entity("MomentumCRM.domain.entities.RetentionAction", b =>
+                {
+                    b.Property<int>("RetentionActionId")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int");
+
+                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("RetentionActionId"));
+
+                    b.Property<string>("ActionType")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("nvarchar(20)");
+
+                    b.Property<int>("CustomerId")
+                        .HasColumnType("int");
+
+                    b.Property<bool>("IsSynced")
+                        .HasColumnType("bit");
+
+                    b.Property<decimal>("PercentOff")
+                        .HasPrecision(5, 2)
+                        .HasColumnType("decimal(5,2)");
+
+                    b.Property<DateTime>("PerformedAt")
+                        .HasColumnType("datetime2");
+
+                    b.Property<int>("PerformedById")
+                        .HasColumnType("int");
+
+                    b.Property<int?>("PromotionId")
+                        .HasColumnType("int");
+
+                    b.Property<string>("PromotionName")
+                        .IsRequired()
+                        .HasMaxLength(100)
+                        .HasColumnType("nvarchar(100)");
+
+                    b.Property<string>("Reason")
+                        .IsRequired()
+                        .HasMaxLength(300)
+                        .HasColumnType("nvarchar(300)");
+
+                    b.Property<int>("RetainerId")
+                        .HasColumnType("int");
+
+                    b.Property<Guid>("SyncId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<DateTime>("UpdatedAt")
+                        .HasColumnType("datetime2");
+
+                    b.HasKey("RetentionActionId");
+
+                    b.HasIndex("PerformedAt");
+
+                    b.HasIndex("PerformedById");
+
+                    b.HasIndex("PromotionId");
+
+                    b.HasIndex("RetainerId");
+
+                    b.HasIndex("SyncId")
+                        .IsUnique();
+
+                    b.HasIndex("CustomerId", "PerformedAt");
+
+                    b.ToTable("RetentionActions");
                 });
 
             modelBuilder.Entity("MomentumCRM.domain.entities.SyncTombstone", b =>
@@ -1183,6 +1259,36 @@ namespace MomentumCRM.infrastructure.Migrations.Tenant
                     b.Navigation("Promotion");
 
                     b.Navigation("Tier");
+                });
+
+            modelBuilder.Entity("MomentumCRM.domain.entities.RetentionAction", b =>
+                {
+                    b.HasOne("MomentumCRM.domain.entities.Customer", "Customer")
+                        .WithMany()
+                        .HasForeignKey("CustomerId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("MomentumCRM.domain.entities.Employee", "PerformedBy")
+                        .WithMany()
+                        .HasForeignKey("PerformedById")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("MomentumCRM.domain.entities.Promotion", null)
+                        .WithMany()
+                        .HasForeignKey("PromotionId")
+                        .OnDelete(DeleteBehavior.Restrict);
+
+                    b.HasOne("MomentumCRM.domain.entities.Retainer", null)
+                        .WithMany()
+                        .HasForeignKey("RetainerId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.Navigation("Customer");
+
+                    b.Navigation("PerformedBy");
                 });
 
             modelBuilder.Entity("MomentumCRM.domain.entities.ContentRequest", b =>

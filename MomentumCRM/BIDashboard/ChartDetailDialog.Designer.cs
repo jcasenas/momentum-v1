@@ -7,6 +7,7 @@
         private System.Windows.Forms.Panel headerPanel;
         private System.Windows.Forms.Label lblTitle;
         private System.Windows.Forms.Label lblSubtitle;
+        private MomentumCRM.UIComponents.StyledButton btnRetention;
         private MomentumCRM.UIComponents.StyledButton btnOpen;
         private MomentumCRM.UIComponents.StyledButton btnClose;
         private System.Windows.Forms.TableLayoutPanel bodyTable;
@@ -42,6 +43,7 @@
             this.headerPanel = new System.Windows.Forms.Panel();
             this.lblTitle = new System.Windows.Forms.Label();
             this.lblSubtitle = new System.Windows.Forms.Label();
+            this.btnRetention = new MomentumCRM.UIComponents.StyledButton();
             this.btnOpen = new MomentumCRM.UIComponents.StyledButton();
             this.btnClose = new MomentumCRM.UIComponents.StyledButton();
             this.bodyTable = new System.Windows.Forms.TableLayoutPanel();
@@ -78,6 +80,7 @@
             this.headerPanel.BackColor = System.Drawing.Color.FromArgb(244, 245, 248);
             this.headerPanel.Controls.Add(this.lblTitle);
             this.headerPanel.Controls.Add(this.lblSubtitle);
+            this.headerPanel.Controls.Add(this.btnRetention);
             this.headerPanel.Controls.Add(this.btnOpen);
             this.headerPanel.Controls.Add(this.btnClose);
             this.headerPanel.Dock = System.Windows.Forms.DockStyle.Top;
@@ -94,6 +97,14 @@
             this.lblSubtitle.Location = new System.Drawing.Point(26, 56);
             this.lblSubtitle.Text = "The chart, what it means and the records behind it.";
             this.lblSubtitle.UseMnemonic = false;
+
+            // btnRetention: offers a promotion to the customers this chart shows are at risk (Admin only, set per chart)
+            this.btnRetention.Anchor = ((System.Windows.Forms.AnchorStyles)((System.Windows.Forms.AnchorStyles.Top | System.Windows.Forms.AnchorStyles.Right)));
+            this.btnRetention.Kind = MomentumCRM.UIComponents.ButtonKind.Primary;
+            this.btnRetention.Location = new System.Drawing.Point(796, 24);
+            this.btnRetention.Size = new System.Drawing.Size(160, 42);
+            this.btnRetention.Text = "Open Retention";
+            this.btnRetention.Visible = false;
 
             // btnOpen
             this.btnOpen.Anchor = ((System.Windows.Forms.AnchorStyles)((System.Windows.Forms.AnchorStyles.Top | System.Windows.Forms.AnchorStyles.Right)));

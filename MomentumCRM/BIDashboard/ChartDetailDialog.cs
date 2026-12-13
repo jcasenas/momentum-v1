@@ -28,6 +28,9 @@ namespace MomentumCRM.Forms
         private int _statusColumn = -1;
         private bool _settingUp;
 
+        // True once Open Retention made at least one offer, so the Dashboard reloads its numbers
+        public bool ChangedData { get; private set; }
+
         public ChartDetailDialog()   // Designer-only
         {
             InitializeComponent();
@@ -94,6 +97,17 @@ namespace MomentumCRM.Forms
             btnOpen.Visible = !string.IsNullOrEmpty(insight.OpenPage);
             btnOpen.Click += (s, e) => DialogResult = DialogResult.OK;
             btnClose.Click += (s, e) => DialogResult = DialogResult.Cancel;
+
+            // Open Retention: only the charts that know which customers are at risk offer it
+            btnRetention.Visible = insight.AtRisk != null && insight.AtRisk.Count > 0;
+            btnRetention.Click += (s, e) =>
+            {
+                using (var retention = new RetentionDialog(insight))
+                {
+                    retention.ShowDialog(this);
+                    if (retention.Offered) ChangedData = true;
+                }
+            };
         }
 
         // The same chart, drawn again here, without the insight line (the text is beside it) and without the click

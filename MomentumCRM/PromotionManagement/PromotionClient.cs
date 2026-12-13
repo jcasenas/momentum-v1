@@ -14,9 +14,11 @@ namespace MomentumCRM.Services
             _api = api;
         }
 
-        public Task<ApiResponse<List<Promotion>>> ListAsync(bool activeOnly)
+        // Archived promotions are left out unless includeArchived is true (the Promotions screen's "Archived" view)
+        public Task<ApiResponse<List<Promotion>>> ListAsync(bool activeOnly, bool includeArchived = false)
         {
-            return _api.GetAsync<List<Promotion>>("api/promotions?activeOnly=" + (activeOnly ? "true" : "false"));
+            return _api.GetAsync<List<Promotion>>("api/promotions?activeOnly=" + (activeOnly ? "true" : "false")
+                                                  + "&includeArchived=" + (includeArchived ? "true" : "false"));
         }
 
         public Task<ApiResponse<int>> AddAsync(Promotion x)
@@ -35,9 +37,10 @@ namespace MomentumCRM.Services
             return _api.PutAsync("api/promotions/" + id + "/active?isActive=" + (isActive ? "true" : "false"), new object());
         }
 
-        public Task<ApiResponse<object>> DeleteAsync(int id)
+        // Archive (soft delete) or restore. The API refuses while an Active retainer uses the promotion.
+        public Task<ApiResponse<object>> ArchiveAsync(int id, bool archived)
         {
-            return _api.DeleteAsync("api/promotions/" + id);
+            return _api.PutAsync("api/promotions/" + id + "/archive?archived=" + (archived ? "true" : "false"), new object());
         }
     }
 }
