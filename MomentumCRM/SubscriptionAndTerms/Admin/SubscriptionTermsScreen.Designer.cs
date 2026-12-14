@@ -22,6 +22,9 @@
         private System.Windows.Forms.TextBox txtTerms;
         private System.Windows.Forms.DataGridView grid;
         private System.Windows.Forms.Label lblFooter;
+        private System.Windows.Forms.Button btnPlans;
+        private System.Windows.Forms.Button btnCancelPlan;
+        private System.Windows.Forms.Button btnWithdraw;
 
         protected override void Dispose(bool disposing)
         {
@@ -40,6 +43,9 @@
             this.cardPanel = new System.Windows.Forms.Panel();
             this.grid = new System.Windows.Forms.DataGridView();
             this.lblFooter = new System.Windows.Forms.Label();
+            this.btnPlans = new System.Windows.Forms.Button();
+            this.btnCancelPlan = new System.Windows.Forms.Button();
+            this.btnWithdraw = new System.Windows.Forms.Button();
             this.termsPanel = new System.Windows.Forms.Panel();
             this.txtTerms = new System.Windows.Forms.TextBox();
             this.lblTermsCaption = new System.Windows.Forms.Label();
@@ -177,6 +183,47 @@
             this.lblFooter.Padding = new System.Windows.Forms.Padding(20, 0, 0, 0);
             this.lblFooter.Size = new System.Drawing.Size(1000, 44);
             this.lblFooter.TextAlign = System.Drawing.ContentAlignment.MiddleLeft;
+            this.lblFooter.AutoEllipsis = true;
+            this.lblFooter.Controls.Add(this.btnPlans);
+            this.lblFooter.Controls.Add(this.btnCancelPlan);
+            this.lblFooter.Controls.Add(this.btnWithdraw);
+
+            // btnPlans: see the plans and ask for an upgrade or a downgrade
+            this.btnPlans.Anchor = ((System.Windows.Forms.AnchorStyles)((System.Windows.Forms.AnchorStyles.Top | System.Windows.Forms.AnchorStyles.Right)));
+            this.btnPlans.BackColor = System.Drawing.Color.FromArgb(48, 92, 222);
+            this.btnPlans.FlatAppearance.BorderSize = 0;
+            this.btnPlans.FlatStyle = System.Windows.Forms.FlatStyle.Flat;
+            this.btnPlans.Font = new System.Drawing.Font("Segoe UI", 9.5F, System.Drawing.FontStyle.Bold);
+            this.btnPlans.ForeColor = System.Drawing.Color.White;
+            this.btnPlans.Location = new System.Drawing.Point(628, 6);
+            this.btnPlans.Size = new System.Drawing.Size(170, 32);
+            this.btnPlans.Text = "View plans / change";
+            this.btnPlans.UseVisualStyleBackColor = false;
+
+            // btnCancelPlan: ask to cancel at the end of the paid period
+            this.btnCancelPlan.Anchor = ((System.Windows.Forms.AnchorStyles)((System.Windows.Forms.AnchorStyles.Top | System.Windows.Forms.AnchorStyles.Right)));
+            this.btnCancelPlan.BackColor = System.Drawing.Color.White;
+            this.btnCancelPlan.FlatAppearance.BorderColor = System.Drawing.Color.FromArgb(200, 45, 55);
+            this.btnCancelPlan.FlatStyle = System.Windows.Forms.FlatStyle.Flat;
+            this.btnCancelPlan.Font = new System.Drawing.Font("Segoe UI", 9.5F, System.Drawing.FontStyle.Bold);
+            this.btnCancelPlan.ForeColor = System.Drawing.Color.FromArgb(200, 45, 55);
+            this.btnCancelPlan.Location = new System.Drawing.Point(808, 6);
+            this.btnCancelPlan.Size = new System.Drawing.Size(172, 32);
+            this.btnCancelPlan.Text = "Request cancellation";
+            this.btnCancelPlan.UseVisualStyleBackColor = false;
+
+            // btnWithdraw: only while a request is waiting
+            this.btnWithdraw.Anchor = ((System.Windows.Forms.AnchorStyles)((System.Windows.Forms.AnchorStyles.Top | System.Windows.Forms.AnchorStyles.Right)));
+            this.btnWithdraw.BackColor = System.Drawing.Color.White;
+            this.btnWithdraw.FlatAppearance.BorderColor = System.Drawing.Color.FromArgb(104, 117, 156);
+            this.btnWithdraw.FlatStyle = System.Windows.Forms.FlatStyle.Flat;
+            this.btnWithdraw.Font = new System.Drawing.Font("Segoe UI", 9.5F, System.Drawing.FontStyle.Bold);
+            this.btnWithdraw.ForeColor = System.Drawing.Color.FromArgb(104, 117, 156);
+            this.btnWithdraw.Location = new System.Drawing.Point(488, 6);
+            this.btnWithdraw.Size = new System.Drawing.Size(130, 32);
+            this.btnWithdraw.Text = "Withdraw request";
+            this.btnWithdraw.UseVisualStyleBackColor = false;
+            this.btnWithdraw.Visible = false;
 
             // grid
             this.grid.AllowUserToAddRows = false;

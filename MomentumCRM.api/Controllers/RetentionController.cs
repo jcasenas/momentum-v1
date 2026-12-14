@@ -1,9 +1,9 @@
-﻿using Microsoft.AspNetCore.Authorization;
+using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
 using System.Net;
 using MomentumCRM.api.services;
-using MomentumCRM.domain.dtos;
+using MomentumCRM.domain.session;
 using MomentumCRM.domain.entities;
 using MomentumCRM.domain.enums;
 using MomentumCRM.infrastructure.data;
@@ -36,7 +36,7 @@ namespace MomentumCRM.api.Controllers
             var session = TokenService.ReadSession(User);
             if (session.Role != Role.Admin && session.Role != Role.Manager) return Forbid();
             if (!PlanFeatures.For(_master, session.CompanyId).BusinessIntelligence)
-                return StatusCode(403, new ErrorResponse { Errors = new List<string> { "Business Intelligence isn't included in your plan." } });
+                return StatusCode(403, new { Errors = new List<string> { "Business Intelligence isn't included in your plan." } });
 
             using var ctx = _tenants.Create(session.CompanyCode, session.ServerName, session.DatabaseName);
             var query = ctx.Retainers.AsNoTracking()
@@ -71,7 +71,7 @@ namespace MomentumCRM.api.Controllers
             var session = TokenService.ReadSession(User);
             if (session.Role != Role.Admin && session.Role != Role.Manager) return Forbid();
             if (!PlanFeatures.For(_master, session.CompanyId).BusinessIntelligence)
-                return StatusCode(403, new ErrorResponse { Errors = new List<string> { "Business Intelligence isn't included in your plan." } });
+                return StatusCode(403, new { Errors = new List<string> { "Business Intelligence isn't included in your plan." } });
 
             using var ctx = _tenants.Create(session.CompanyCode, session.ServerName, session.DatabaseName);
 
@@ -103,7 +103,7 @@ namespace MomentumCRM.api.Controllers
             if (reason.Length == 0) errors.Add("An offer needs its basis: the Business Intelligence data behind it.");
             if (reason.Length > 300) reason = reason.Substring(0, 300);
 
-            if (errors.Count > 0) return BadRequest(new ErrorResponse { Errors = errors });
+            if (errors.Count > 0) return BadRequest(new { Errors = errors });
 
             retainer.PromotionId = promotion!.PromotionId;
             retainer.PromotionReason = reason;
@@ -133,7 +133,7 @@ namespace MomentumCRM.api.Controllers
             var session = TokenService.ReadSession(User);
             if (session.Role != Role.Admin && session.Role != Role.Manager) return Forbid();
             if (!PlanFeatures.For(_master, session.CompanyId).BusinessIntelligence)
-                return StatusCode(403, new ErrorResponse { Errors = new List<string> { "Business Intelligence isn't included in your plan." } });
+                return StatusCode(403, new { Errors = new List<string> { "Business Intelligence isn't included in your plan." } });
 
             using var ctx = _tenants.Create(session.CompanyCode, session.ServerName, session.DatabaseName);
             var query = ctx.RetentionActions.AsNoTracking().Include(a => a.Customer).Include(a => a.PerformedBy).AsQueryable();
@@ -162,7 +162,7 @@ namespace MomentumCRM.api.Controllers
             var session = TokenService.ReadSession(User);
             if (session.Role != Role.Admin && session.Role != Role.Manager) return Forbid();
             if (!PlanFeatures.For(_master, session.CompanyId).BusinessIntelligence)
-                return StatusCode(403, new ErrorResponse { Errors = new List<string> { "Business Intelligence isn't included in your plan." } });
+                return StatusCode(403, new { Errors = new List<string> { "Business Intelligence isn't included in your plan." } });
 
             using var ctx = _tenants.Create(session.CompanyCode, session.ServerName, session.DatabaseName);
 
@@ -176,11 +176,11 @@ namespace MomentumCRM.api.Controllers
             }
 
             if (retainer.PromotionId == null || string.IsNullOrEmpty(retainer.PromotionReason))
-                return BadRequest(new ErrorResponse { Errors = new List<string> { "This promotion was not offered through Open Retention. Change it on the Retainers screen." } });
+                return BadRequest(new { Errors = new List<string> { "This promotion was not offered through Open Retention. Change it on the Retainers screen." } });
 
             string why = (x?.Reason ?? "").Trim();
             if (why.Length == 0)
-                return BadRequest(new ErrorResponse { Errors = new List<string> { "Say why the promotion is being removed." } });
+                return BadRequest(new { Errors = new List<string> { "Say why the promotion is being removed." } });
             if (why.Length > 300) why = why.Substring(0, 300);
 
             var promotion = ctx.Promotions.FirstOrDefault(p => p.PromotionId == retainer.PromotionId);
@@ -211,7 +211,7 @@ namespace MomentumCRM.api.Controllers
             var session = TokenService.ReadSession(User);
             if (session.Role != Role.Admin && session.Role != Role.Manager) return Forbid();
             if (!PlanFeatures.For(_master, session.CompanyId).BusinessIntelligence)
-                return StatusCode(403, new ErrorResponse { Errors = new List<string> { "Business Intelligence isn't included in your plan." } });
+                return StatusCode(403, new { Errors = new List<string> { "Business Intelligence isn't included in your plan." } });
 
             using var ctx = _tenants.Create(session.CompanyCode, session.ServerName, session.DatabaseName);
 
@@ -224,14 +224,14 @@ namespace MomentumCRM.api.Controllers
             if (session.Role == Role.Manager && retainer.Customer.ManagerId != session.EmployeeId) return Forbid();
 
             if (retainer.Promotion == null || retainer.Tier == null)
-                return BadRequest(new ErrorResponse { Errors = new List<string> { "No promotion has been offered on this retainer." } });
+                return BadRequest(new { Errors = new List<string> { "No promotion has been offered on this retainer." } });
 
             string to = (retainer.Customer.Email ?? "").Trim();
             if (!to.Contains('@'))
             {
                 string noAddress = retainer.Customer.Name + " has no email address on record.";
                 LogEmail(ctx, retainer, session, RetentionActionType.EmailFailed, noAddress);
-                return BadRequest(new ErrorResponse { Errors = new List<string> { noAddress } });
+                return BadRequest(new { Errors = new List<string> { noAddress } });
             }
 
             var promo = retainer.Promotion;
@@ -252,7 +252,7 @@ namespace MomentumCRM.api.Controllers
             if (error != null)
             {
                 LogEmail(ctx, retainer, session, RetentionActionType.EmailFailed, error);
-                return BadRequest(new ErrorResponse { Errors = new List<string> { error } });
+                return BadRequest(new { Errors = new List<string> { error } });
             }
 
             LogEmail(ctx, retainer, session, RetentionActionType.Emailed, "Offer emailed to " + to + ".");

@@ -8,7 +8,9 @@
         private System.Windows.Forms.Label lblEyebrow;
         private System.Windows.Forms.Label lblTitle;
         private System.Windows.Forms.Label lblSubtitle;
-        private System.Windows.Forms.ComboBox cboPeriod;
+        private System.Windows.Forms.DateTimePicker dtpFrom;
+        private System.Windows.Forms.Label lblTo;
+        private System.Windows.Forms.DateTimePicker dtpTo;
         private System.Windows.Forms.Button btnActions;
         private System.Windows.Forms.Button btnReports;
         private System.Windows.Forms.Panel scrollPanel;
@@ -38,7 +40,9 @@
             this.lblEyebrow = new System.Windows.Forms.Label();
             this.lblTitle = new System.Windows.Forms.Label();
             this.lblSubtitle = new System.Windows.Forms.Label();
-            this.cboPeriod = new System.Windows.Forms.ComboBox();
+            this.dtpFrom = new System.Windows.Forms.DateTimePicker();
+            this.lblTo = new System.Windows.Forms.Label();
+            this.dtpTo = new System.Windows.Forms.DateTimePicker();
             this.btnActions = new System.Windows.Forms.Button();
             this.btnReports = new System.Windows.Forms.Button();
             this.scrollPanel = new System.Windows.Forms.Panel();
@@ -66,7 +70,9 @@
             this.headerPanel.Controls.Add(this.lblEyebrow);
             this.headerPanel.Controls.Add(this.lblTitle);
             this.headerPanel.Controls.Add(this.lblSubtitle);
-            this.headerPanel.Controls.Add(this.cboPeriod);
+            this.headerPanel.Controls.Add(this.dtpFrom);
+            this.headerPanel.Controls.Add(this.lblTo);
+            this.headerPanel.Controls.Add(this.dtpTo);
             this.headerPanel.Controls.Add(this.btnActions);
             this.headerPanel.Controls.Add(this.btnReports);
             this.headerPanel.Dock = System.Windows.Forms.DockStyle.Top;
@@ -96,12 +102,30 @@
             this.lblSubtitle.Text = "Monitor customer operations, production, and revenue across Momentum.";
             this.lblSubtitle.UseMnemonic = false;
 
-            // cboPeriod
-            this.cboPeriod.Anchor = ((System.Windows.Forms.AnchorStyles)((System.Windows.Forms.AnchorStyles.Top | System.Windows.Forms.AnchorStyles.Right)));
-            this.cboPeriod.DropDownStyle = System.Windows.Forms.ComboBoxStyle.DropDownList;
-            this.cboPeriod.Font = new System.Drawing.Font("Segoe UI", 10.5F);
-            this.cboPeriod.Location = new System.Drawing.Point(818, 34);
-            this.cboPeriod.Size = new System.Drawing.Size(150, 28);
+            // dtpFrom: the start of the date range (the time-based charts follow From and To)
+            this.dtpFrom.Anchor = ((System.Windows.Forms.AnchorStyles)((System.Windows.Forms.AnchorStyles.Top | System.Windows.Forms.AnchorStyles.Right)));
+            this.dtpFrom.CustomFormat = "MMM d, yyyy";
+            this.dtpFrom.Font = new System.Drawing.Font("Segoe UI", 10.5F);
+            this.dtpFrom.Format = System.Windows.Forms.DateTimePickerFormat.Custom;
+            this.dtpFrom.Location = new System.Drawing.Point(684, 34);
+            this.dtpFrom.Size = new System.Drawing.Size(130, 26);
+
+            // lblTo
+            this.lblTo.Anchor = ((System.Windows.Forms.AnchorStyles)((System.Windows.Forms.AnchorStyles.Top | System.Windows.Forms.AnchorStyles.Right)));
+            this.lblTo.AutoSize = true;
+            this.lblTo.Font = new System.Drawing.Font("Segoe UI", 10F);
+            this.lblTo.ForeColor = System.Drawing.Color.FromArgb(104, 117, 156);
+            this.lblTo.Location = new System.Drawing.Point(819, 38);
+            this.lblTo.Text = "to";
+            this.lblTo.UseMnemonic = false;
+
+            // dtpTo: the end of the date range
+            this.dtpTo.Anchor = ((System.Windows.Forms.AnchorStyles)((System.Windows.Forms.AnchorStyles.Top | System.Windows.Forms.AnchorStyles.Right)));
+            this.dtpTo.CustomFormat = "MMM d, yyyy";
+            this.dtpTo.Font = new System.Drawing.Font("Segoe UI", 10.5F);
+            this.dtpTo.Format = System.Windows.Forms.DateTimePickerFormat.Custom;
+            this.dtpTo.Location = new System.Drawing.Point(838, 34);
+            this.dtpTo.Size = new System.Drawing.Size(130, 26);
 
             // btnActions: opens the customer actions history (outline button, left of Reports)
             this.btnActions.Anchor = ((System.Windows.Forms.AnchorStyles)((System.Windows.Forms.AnchorStyles.Top | System.Windows.Forms.AnchorStyles.Right)));
@@ -110,19 +134,19 @@
             this.btnActions.FlatStyle = System.Windows.Forms.FlatStyle.Flat;
             this.btnActions.Font = new System.Drawing.Font("Segoe UI", 10.5F, System.Drawing.FontStyle.Bold);
             this.btnActions.ForeColor = System.Drawing.Color.FromArgb(48, 92, 222);
-            this.btnActions.Location = new System.Drawing.Point(528, 33);
+            this.btnActions.Location = new System.Drawing.Point(398, 33);
             this.btnActions.Size = new System.Drawing.Size(150, 30);
             this.btnActions.Text = "Customer actions";
             this.btnActions.UseVisualStyleBackColor = false;
 
-            // btnReports: opens the Reports window (outline button, left of the period list)
+            // btnReports: opens the Reports window (outline button, left of the date range)
             this.btnReports.Anchor = ((System.Windows.Forms.AnchorStyles)((System.Windows.Forms.AnchorStyles.Top | System.Windows.Forms.AnchorStyles.Right)));
             this.btnReports.BackColor = System.Drawing.Color.White;
             this.btnReports.FlatAppearance.BorderColor = System.Drawing.Color.FromArgb(48, 92, 222);
             this.btnReports.FlatStyle = System.Windows.Forms.FlatStyle.Flat;
             this.btnReports.Font = new System.Drawing.Font("Segoe UI", 10.5F, System.Drawing.FontStyle.Bold);
             this.btnReports.ForeColor = System.Drawing.Color.FromArgb(48, 92, 222);
-            this.btnReports.Location = new System.Drawing.Point(688, 33);
+            this.btnReports.Location = new System.Drawing.Point(558, 33);
             this.btnReports.Size = new System.Drawing.Size(114, 30);
             this.btnReports.Text = "Reports";
             this.btnReports.UseVisualStyleBackColor = false;

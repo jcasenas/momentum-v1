@@ -1,7 +1,7 @@
-﻿using Microsoft.AspNetCore.Authorization;
+using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using MomentumCRM.api.services;
-using MomentumCRM.domain.dtos;
+using MomentumCRM.domain.session;
 using MomentumCRM.domain.entities;
 using MomentumCRM.domain.enums;
 using MomentumCRM.domain.rules;
@@ -49,7 +49,7 @@ namespace MomentumCRM.api.Controllers
             var scope = new AgreementScope(session, repo);
 
             var errors = Problems(scope, x);
-            if (errors.Count > 0) return BadRequest(new ErrorResponse { Errors = errors });
+            if (errors.Count > 0) return BadRequest(new { Errors = errors });
 
             // Adding an Active contract is a renewal: the previous Active version becomes Expired
             if (x.Status == ContractStatus.Active)
@@ -80,7 +80,7 @@ namespace MomentumCRM.api.Controllers
             if (c == null || !scope.InScope(c.Customer)) return NotFound();
 
             var errors = Problems(scope, x);
-            if (errors.Count > 0) return BadRequest(new ErrorResponse { Errors = errors });
+            if (errors.Count > 0) return BadRequest(new { Errors = errors });
 
             if (c.CustomerId != x.CustomerId)
                 c.Version = repo.NextVersion(x.CustomerId);   // moved to another customer: next free version there
@@ -115,7 +115,7 @@ namespace MomentumCRM.api.Controllers
             if (c == null || !scope.InScope(c.Customer)) return NotFound();
 
             if (!archived && c.Status == ContractStatus.Active && repo.HasActiveContract(c.CustomerId, id))
-                return BadRequest(new ErrorResponse { Errors = new List<string> { "This customer already has an active contract. Expire or archive it first." } });
+                return BadRequest(new { Errors = new List<string> { "This customer already has an active contract. Expire or archive it first." } });
 
             c.IsArchived = archived;
             c.UpdatedAt = DateTime.UtcNow;

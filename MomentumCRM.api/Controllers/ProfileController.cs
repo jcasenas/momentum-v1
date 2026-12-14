@@ -2,7 +2,7 @@
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
 using MomentumCRM.api.services;
-using MomentumCRM.domain.dtos;
+using MomentumCRM.domain.entities;
 using MomentumCRM.infrastructure.data;
 
 namespace MomentumCRM.api.Controllers
@@ -20,9 +20,9 @@ namespace MomentumCRM.api.Controllers
             _tenants = tenants;
         }
 
-        // GET api/profile
+        // GET api/profile   (an Employee with Username, BranchName and CompanyName filled in for the page)
         [HttpGet]
-        public ActionResult<ProfileDto> Get()
+        public ActionResult<Employee> Get()
         {
             var session = TokenService.ReadSession(User);
 
@@ -33,12 +33,14 @@ namespace MomentumCRM.api.Controllers
                 .FirstOrDefault(e => e.EmployeeId == session.EmployeeId);
             if (employee == null) return NotFound();
 
-            return new ProfileDto
+            // A fresh Employee with only what the page shows, so the login link and the branch record never leave the server
+            return new Employee
             {
+                EmployeeId = employee.EmployeeId,
                 FullName = employee.FullName,
                 Username = session.Username,
-                Role = employee.Role.ToString(),
-                StaffType = employee.StaffType?.ToString(),
+                Role = employee.Role,
+                StaffType = employee.StaffType,
                 Email = employee.Email,
                 MobileNumber = employee.MobileNumber,
                 BranchName = employee.Branch?.Name,

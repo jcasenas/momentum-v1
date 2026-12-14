@@ -1,7 +1,7 @@
-﻿using Microsoft.AspNetCore.Authorization;
+using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using MomentumCRM.api.services;
-using MomentumCRM.domain.dtos;
+using MomentumCRM.domain.session;
 using MomentumCRM.domain.entities;
 using MomentumCRM.domain.enums;
 using MomentumCRM.domain.rules;
@@ -49,7 +49,7 @@ namespace MomentumCRM.api.Controllers
             var repo = new PromotionRepository(ctx);
 
             var errors = Problems(repo, x);
-            if (errors.Count > 0) return BadRequest(new ErrorResponse { Errors = errors });
+            if (errors.Count > 0) return BadRequest(new { Errors = errors });
 
             return repo.Add(new Promotion
             {
@@ -75,10 +75,10 @@ namespace MomentumCRM.api.Controllers
 
             var p = repo.Find(id);
             if (p == null) return NotFound();
-            if (p.IsArchived) return Conflict(new ErrorResponse { Errors = new List<string> { "This promotion is archived. Restore it before editing." } });
+            if (p.IsArchived) return Conflict(new { Errors = new List<string> { "This promotion is archived. Restore it before editing." } });
 
             var errors = Problems(repo, x);
-            if (errors.Count > 0) return BadRequest(new ErrorResponse { Errors = errors });
+            if (errors.Count > 0) return BadRequest(new { Errors = errors });
 
             p.Name = x.Name.Trim();
             p.PercentOff = x.PercentOff;
@@ -102,7 +102,7 @@ namespace MomentumCRM.api.Controllers
 
             var p = repo.Find(id);
             if (p == null) return NotFound();
-            if (p.IsArchived) return Conflict(new ErrorResponse { Errors = new List<string> { "This promotion is archived. Restore it first." } });
+            if (p.IsArchived) return Conflict(new { Errors = new List<string> { "This promotion is archived. Restore it first." } });
 
             p.IsActive = isActive;
             repo.Save();
@@ -138,7 +138,7 @@ namespace MomentumCRM.api.Controllers
                     string message = users.Count + (users.Count == 1 ? " active retainer uses" : " active retainers use") + " this promotion"
                                      + (names == "" ? "" : " (" + names + (users.Count > 5 ? ", ..." : "") + ")")
                                      + ". Move them to another promotion or end their retainers first.";
-                    return Conflict(new ErrorResponse { Errors = new List<string> { message } });
+                    return Conflict(new { Errors = new List<string> { message } });
                 }
 
                 p.IsArchived = true;

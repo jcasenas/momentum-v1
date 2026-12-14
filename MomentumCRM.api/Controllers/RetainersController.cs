@@ -1,7 +1,7 @@
-﻿using Microsoft.AspNetCore.Authorization;
+using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using MomentumCRM.api.services;
-using MomentumCRM.domain.dtos;
+using MomentumCRM.domain.session;
 using MomentumCRM.domain.entities;
 using MomentumCRM.domain.enums;
 using MomentumCRM.domain.rules;
@@ -48,7 +48,7 @@ namespace MomentumCRM.api.Controllers
             var scope = new AgreementScope(session, repo);
 
             var errors = Problems(repo, scope, x, 0, null, null);
-            if (errors.Count > 0) return BadRequest(new ErrorResponse { Errors = errors });
+            if (errors.Count > 0) return BadRequest(new { Errors = errors });
 
             return repo.AddRetainer(new Retainer
             {
@@ -76,7 +76,7 @@ namespace MomentumCRM.api.Controllers
             if (r == null || !scope.InScope(r.Customer)) return NotFound();
 
             var errors = Problems(repo, scope, x, id, r.RetainerTierId, r.PromotionId);
-            if (errors.Count > 0) return BadRequest(new ErrorResponse { Errors = errors });
+            if (errors.Count > 0) return BadRequest(new { Errors = errors });
 
             r.CustomerId = x.CustomerId;
             r.RetainerTierId = x.RetainerTierId;
@@ -106,7 +106,7 @@ namespace MomentumCRM.api.Controllers
             if (r == null || !scope.InScope(r.Customer)) return NotFound();
 
             if (!archived && r.Status == RetainerStatus.Active && repo.HasActiveRetainer(r.CustomerId, id))
-                return BadRequest(new ErrorResponse { Errors = new List<string> { "This customer already has an active retainer. Pause or cancel it first." } });
+                return BadRequest(new { Errors = new List<string> { "This customer already has an active retainer. Pause or cancel it first." } });
 
             r.IsArchived = archived;
             r.UpdatedAt = DateTime.UtcNow;

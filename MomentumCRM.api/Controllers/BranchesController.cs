@@ -1,8 +1,8 @@
-﻿using Microsoft.AspNetCore.Authorization;
+using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
 using MomentumCRM.api.services;
-using MomentumCRM.domain.dtos;
+using MomentumCRM.domain.session;
 using MomentumCRM.domain.entities;
 using MomentumCRM.domain.enums;
 using MomentumCRM.domain.rules;
@@ -69,7 +69,7 @@ namespace MomentumCRM.api.Controllers
             var errors = BranchRules.Validate(x);
             if (errors.Count == 0 && repo.NameTaken(x.Name.Trim(), 0)) errors.Add("A branch with this name already exists.");
             if (errors.Count == 0 && x.IsActive) CheckBranchLimit(session, repo, errors);
-            if (errors.Count > 0) return BadRequest(new ErrorResponse { Errors = errors });
+            if (errors.Count > 0) return BadRequest(new { Errors = errors });
 
             return repo.Add(new Branch { Name = x.Name.Trim(), Location = Clean(x.Location), IsActive = x.IsActive });
         }
@@ -101,7 +101,7 @@ namespace MomentumCRM.api.Controllers
                 if (users > 0 || customers > 0)
                     errors.Add("Move its " + users + " active users and " + customers + " customers to another branch first.");
             }
-            if (errors.Count > 0) return BadRequest(new ErrorResponse { Errors = errors });
+            if (errors.Count > 0) return BadRequest(new { Errors = errors });
 
             branch.Name = x.Name.Trim();
             branch.Location = Clean(x.Location);
@@ -124,7 +124,7 @@ namespace MomentumCRM.api.Controllers
             if (branch == null) return NotFound();
 
             if (repo.HasPeople(id))
-                return Conflict(new ErrorResponse
+                return Conflict(new
                 {
                     Errors = new List<string> { "This branch has had users or customers. Deactivate it instead of deleting it." }
                 });

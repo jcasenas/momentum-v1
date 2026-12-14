@@ -1,5 +1,5 @@
 using Microsoft.EntityFrameworkCore;
-using MomentumCRM.domain.dtos;
+using MomentumCRM.domain.session;
 using MomentumCRM.domain.entities;
 using MomentumCRM.domain.enums;
 using MomentumCRM.infrastructure.data;

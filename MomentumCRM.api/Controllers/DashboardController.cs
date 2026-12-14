@@ -1,7 +1,7 @@
-﻿using Microsoft.AspNetCore.Authorization;
+using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using MomentumCRM.api.services;
-using MomentumCRM.domain.dtos;
+using MomentumCRM.domain.session;
 using MomentumCRM.domain.entities;
 using MomentumCRM.domain.enums;
 using MomentumCRM.infrastructure.data;
@@ -103,16 +103,18 @@ namespace MomentumCRM.api.Controllers
             return list;
         }
 
-        // GET api/dashboard/payments   (Paid payments, last six months; Business Intelligence)
+        // GET api/dashboard/payments?from=2026-09-01   (Paid payments from that month, and always at least the last six months; Business Intelligence)
         [HttpGet("payments")]
-        public ActionResult<List<Payment>> Payments(int? branchId = null)
+        public ActionResult<List<Payment>> Payments(int? branchId = null, DateTime? from = null)
         {
             var session = TokenService.ReadSession(User);
             if (!Allowed(session)) return Forbid();
             if (!HasBusinessIntelligence(session)) return new List<Payment>();
 
             using var ctx = _tenants.Create(session.CompanyCode, session.ServerName, session.DatabaseName);
-            var firstMonth = new DateTime(DateTime.Today.Year, DateTime.Today.Month, 1).AddMonths(-5);
+            var sixMonthsAgo = new DateTime(DateTime.Today.Year, DateTime.Today.Month, 1).AddMonths(-5);
+            var firstMonth = from.HasValue ? new DateTime(from.Value.Year, from.Value.Month, 1) : sixMonthsAgo;
+            if (firstMonth > sixMonthsAgo) firstMonth = sixMonthsAgo;   // Open Retention reads each customer's last paid month from the same list
             return new DashboardRepository(ctx).PaidPayments(firstMonth, BranchFor(session, branchId));
         }
 

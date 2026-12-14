@@ -1,4 +1,5 @@
 ﻿using System.Threading.Tasks;
+using MomentumCRM.domain.entities;
 using MomentumCRM.Models;
 
 namespace MomentumCRM.Services
@@ -12,17 +13,14 @@ namespace MomentumCRM.Services
             _api = api;
         }
 
-        // On success the token is stored, so every later call is signed in
-        public async Task<LoginResponse> LoginAsync(string username, string password)
+        // On success the answer is the UserSession and its token is stored, so every later call is signed in.
+        // On failure the error holds the reason (wrong password, suspended agency, subscription ended...).
+        public async Task<ApiResponse<UserSession>> LoginAsync(string username, string password)
         {
-            var r = await _api.PostAsync<LoginResponse>("api/auth/login",
-                new { Username = username, Password = password });
+            var r = await _api.PostAsync<UserSession>("api/auth/login", new Employee { Username = username, Password = password });
 
-            if (!r.Success || r.Data == null)
-                return new LoginResponse { Success = false, Message = r.Error };
-
-            if (r.Data.Success) _api.SetToken(r.Data.Token);
-            return r.Data;
+            if (r.Success && r.Data != null) _api.SetToken(r.Data.Token);
+            return r;
         }
 
         public void Logout()

@@ -45,20 +45,22 @@ namespace MomentumCRM.Services
             return _api.PutAsync("api/agencies/" + x.CompanyId, x);
         }
 
-        public Task<ApiResponse<List<ConnectionDto>>> ConnectionsAsync()
+        // One row per agency database: AgencyName, AgencyCode, ServerName, DatabaseName, Source
+        public Task<ApiResponse<List<CompanyDatabase>>> ConnectionsAsync()
         {
-            return _api.GetAsync<List<ConnectionDto>>("api/agencies/connections");
+            return _api.GetAsync<List<CompanyDatabase>>("api/agencies/connections");
         }
 
-        public Task<ApiResponse<ConnectionTestDto>> TestAsync(int companyId)
+        // The answer holds IsConnected and Message
+        public Task<ApiResponse<CompanyDatabase>> TestAsync(int companyId)
         {
-            return _api.PostAsync<ConnectionTestDto>("api/agencies/" + companyId + "/test", new object());
+            return _api.PostAsync<CompanyDatabase>("api/agencies/" + companyId + "/test", new object());
         }
 
         // The API tests the connection string before it saves it
         public Task<ApiResponse<object>> UpdateConnectionAsync(int companyId, string connectionString)
         {
-            return _api.PutAsync("api/agencies/" + companyId + "/connection", new { ConnectionString = connectionString });
+            return _api.PutAsync("api/agencies/" + companyId + "/connection", new CompanyDatabase { ConnectionString = connectionString });
         }
     }
 }

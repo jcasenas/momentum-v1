@@ -1,10 +1,10 @@
-﻿using Microsoft.AspNetCore.Authorization;
+using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.Data.SqlClient;
 using Microsoft.EntityFrameworkCore;
 using MomentumCRM.api.services;
-using MomentumCRM.domain.dtos;
+using MomentumCRM.domain.session;
 using MomentumCRM.domain.entities;
 using MomentumCRM.domain.enums;
 using MomentumCRM.domain.rules;
@@ -223,7 +223,7 @@ namespace MomentumCRM.api.Controllers
 
         // GET api/agencies/connections
         [HttpGet("connections")]
-        public async Task<ActionResult<List<ConnectionDto>>> Connections()
+        public async Task<ActionResult<List<CompanyDatabase>>> Connections()
         {
             var rows = await _master.CompanyDatabases.AsNoTracking().Include(d => d.Company).Where(d => d.IsActive).ToListAsync();
 
@@ -235,11 +235,12 @@ namespace MomentumCRM.api.Controllers
                               : !string.IsNullOrWhiteSpace(_config["ConnectionStrings:TenantTemplate"]) ? "Shared template"
                               : "Missing";
 
-                return new ConnectionDto
+                // a fresh copy: the encrypted connection string is never sent to the screen
+                return new CompanyDatabase
                 {
                     CompanyId = d.CompanyId,
-                    Code = code,
-                    Name = d.Company.CompanyName,
+                    AgencyCode = code,
+                    AgencyName = d.Company.CompanyName,
                     ServerName = d.ServerName,
                     DatabaseName = d.DatabaseName,
                     Source = source
@@ -249,27 +250,27 @@ namespace MomentumCRM.api.Controllers
 
         // POST api/agencies/5/test
         [HttpPost("{id}/test")]
-        public async Task<ActionResult<ConnectionTestDto>> Test(int id)
+        public async Task<ActionResult<CompanyDatabase>> Test(int id)
         {
             var db = await _master.CompanyDatabases.AsNoTracking().Include(d => d.Company)
                 .FirstOrDefaultAsync(d => d.CompanyId == id && d.IsActive);
-            if (db?.Company == null) return new ConnectionTestDto { Ok = false, Message = "Agency not found." };
+            if (db?.Company == null) return new CompanyDatabase { CompanyId = id, IsConnected = false, Message = "Agency not found." };
 
             try
             {
                 using var ctx = _tenants.Create(db.Company.CompanyCode, db.ServerName, db.DatabaseName);
                 bool ok = await ctx.Database.CanConnectAsync();
-                return new ConnectionTestDto { Ok = ok, Message = ok ? "Connected to " + db.DatabaseName : "Could not connect to " + db.DatabaseName + "." };
+                return new CompanyDatabase { CompanyId = id, IsConnected = ok, Message = ok ? "Connected to " + db.DatabaseName : "Could not connect to " + db.DatabaseName + "." };
             }
             catch (Exception ex)
             {
-                return new ConnectionTestDto { Ok = false, Message = ex.Message };
+                return new CompanyDatabase { CompanyId = id, IsConnected = false, Message = ex.Message };
             }
         }
 
         // PUT api/agencies/5/connection   (saved encrypted, after checking that it works)
         [HttpPut("{id}/connection")]
-        public async Task<IActionResult> UpdateConnection(int id, ConnectionRequest request)
+        public async Task<IActionResult> UpdateConnection(int id, CompanyDatabase request)
         {
             var db = await _master.CompanyDatabases.Include(d => d.Company)
                 .FirstOrDefaultAsync(d => d.CompanyId == id && d.IsActive);
@@ -305,7 +306,7 @@ namespace MomentumCRM.api.Controllers
 
         private BadRequestObjectResult Problems(List<string> errors)
         {
-            return BadRequest(new ErrorResponse { Errors = errors });
+            return BadRequest(new { Errors = errors });
         }
 
         // The server and database name inside a connection string

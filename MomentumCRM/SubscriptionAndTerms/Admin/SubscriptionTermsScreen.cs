@@ -6,6 +6,7 @@ using System.Linq;
 using System.Threading.Tasks;
 using System.Windows.Forms;
 using MomentumCRM.domain.entities;
+using MomentumCRM.domain.enums;
 using MomentumCRM.Forms;
 using MomentumCRM.Helpers;
 using MomentumCRM.Models;
@@ -21,6 +22,8 @@ namespace MomentumCRM.UserControls
         private static readonly string[] TabNames = { "Subscription History", "Terms & Conditions" };
 
         private SubscriptionClient _client;
+        private SubscriptionRequestClient _requestClient;
+        private List<SubscriptionRequest> _myRequests = new List<SubscriptionRequest>();
         private View _view = View.History;
         private List<CompanySubscription> _history = new List<CompanySubscription>();
         private List<TermsAcceptance> _people = new List<TermsAcceptance>();
@@ -35,6 +38,12 @@ namespace MomentumCRM.UserControls
             if (IsDesignTime) return;
 
             _client = new SubscriptionClient(App.Api);
+            _requestClient = new SubscriptionRequestClient(App.Api);
+
+            // Ask the system administrator to change the plan or cancel
+            btnPlans.Click += async (s, e) => await OpenPlansAsync();
+            btnCancelPlan.Click += async (s, e) => await OpenCancelAsync();
+            btnWithdraw.Click += async (s, e) => await WithdrawAsync();
 
             tabButtons = new List<Button> { btnTabHistory, btnTabTerms };
             for (int i = 0; i < tabButtons.Count; i++)
@@ -97,6 +106,11 @@ namespace MomentumCRM.UserControls
             _history = subscription.Data ?? new List<CompanySubscription>();
             ShowKpis(_history.FirstOrDefault());   // newest first, so the first one is the current plan
 
+            var mine = await _requestClient.MineAsync();
+            if (!IsAlive) return;
+            if (!mine.Success && error == null) error = mine.Error;
+            _myRequests = mine.Data ?? new List<SubscriptionRequest>();
+
             var latest = await _client.LatestTermsAsync();
             if (!IsAlive) return;
             if (!latest.Success && error == null) error = latest.Error;
@@ -155,11 +169,12 @@ namespace MomentumCRM.UserControls
             int count = _view == View.History ? _history.Count : _people.Count;
             if (count > 0) grid.Rows.Add(count);
             grid.ClearSelection();
+            UpdateRequestBar();
 
             if (_view == View.History)
             {
                 lblCardCount.Text = count + " subscriptions";
-                lblFooter.Text = "To change your plan, contact the system administrator.";
+                lblFooter.Text = FooterText();
             }
             else
             {
@@ -167,6 +182,97 @@ namespace MomentumCRM.UserControls
                 lblCardCount.Text = accepted + " of " + count + " accepted version " + _latestVersion;
                 lblFooter.Text = "Everyone is asked to accept the latest version when they log in.";
             }
+        }
+
+        // ---------- requests to the system administrator ----------
+        private SubscriptionRequest Pending()
+        {
+            return _myRequests.FirstOrDefault(r => r.Status == SubscriptionRequestStatus.Pending);
+        }
+
+        private SubscriptionRequest Waiting()
+        {
+            return _myRequests.FirstOrDefault(r => r.Status == SubscriptionRequestStatus.Approved && !r.AppliedAt.HasValue);
+        }
+
+        private void UpdateRequestBar()
+        {
+            bool history = _view == View.History;
+            CompanySubscription current = _history.FirstOrDefault();
+            SubscriptionRequest pending = Pending();
+            SubscriptionRequest waiting = Waiting();
+            bool active = current != null && current.Status == SubscriptionStatus.Active && current.DaysLeft >= 0;
+
+            btnPlans.Visible = history;
+            btnCancelPlan.Visible = history;
+            btnWithdraw.Visible = history && pending != null;
+
+            btnPlans.Enabled = active;
+            btnCancelPlan.Enabled = active && pending == null && (waiting == null || waiting.Type != SubscriptionRequestType.Cancellation);
+        }
+
+        private static string Describe(SubscriptionRequest r)
+        {
+            return r.Type == SubscriptionRequestType.Cancellation ? "cancellation" : r.Type.ToString().ToLower() + " to " + r.RequestedPlanName;
+        }
+
+        private string FooterText()
+        {
+            SubscriptionRequest pending = Pending();
+            if (pending != null) return "Waiting for the system administrator: " + Describe(pending) + ".";
+
+            SubscriptionRequest waiting = Waiting();
+            if (waiting != null && waiting.PeriodEnd.HasValue)
+            {
+                string end = waiting.PeriodEnd.Value.ToString("MMM d, yyyy");
+                return waiting.Type == SubscriptionRequestType.Cancellation
+                    ? "Cancellation approved. Your access ends on " + end + "."
+                    : "Downgrade to " + waiting.RequestedPlanName + " approved. It starts when your subscription renews after " + end + ".";
+            }
+
+            SubscriptionRequest last = _myRequests.FirstOrDefault();
+            if (last != null && last.Status == SubscriptionRequestStatus.Declined)
+                return "Your last request was declined" + (string.IsNullOrEmpty(last.DecisionNote) ? "." : ": " + last.DecisionNote);
+
+            return "To change your plan or cancel, send a request to the system administrator.";
+        }
+
+        private async Task OpenPlansAsync()
+        {
+            CompanySubscription current = _history.FirstOrDefault();
+            using (var dialog = new PlanRequestDialog(_requestClient, current, Pending() != null))
+            {
+                if (dialog.ShowDialog(FindForm()) != DialogResult.OK) return;
+            }
+            await RunAsync(LoadAsync, "Subscription & Terms");
+        }
+
+        private async Task OpenCancelAsync()
+        {
+            CompanySubscription current = _history.FirstOrDefault();
+            if (current == null) return;
+
+            using (var dialog = new CancelRequestDialog(_requestClient, current))
+            {
+                if (dialog.ShowDialog(FindForm()) != DialogResult.OK) return;
+            }
+            await RunAsync(LoadAsync, "Subscription & Terms");
+        }
+
+        private async Task WithdrawAsync()
+        {
+            SubscriptionRequest pending = Pending();
+            if (pending == null) return;
+            if (MessageBox.Show(FindForm(), "Withdraw your " + Describe(pending) + " request?", "Withdraw request", MessageBoxButtons.YesNo) != DialogResult.Yes) return;
+
+            var result = await _requestClient.WithdrawAsync(pending.SubscriptionRequestId);
+            if (!IsAlive) return;
+            if (!result.Success)
+            {
+                ShowError(result.Error, "Withdraw request");
+                return;
+            }
+            await RunAsync(LoadAsync, "Subscription & Terms");
         }
 
         private void BuildColumns()

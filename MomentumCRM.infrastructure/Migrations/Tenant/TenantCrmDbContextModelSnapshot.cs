@@ -506,6 +506,9 @@ namespace MomentumCRM.infrastructure.Migrations.Tenant
                     b.Property<bool>("IsActive")
                         .HasColumnType("bit");
 
+                    b.Property<bool>("IsArchived")
+                        .HasColumnType("bit");
+
                     b.Property<bool>("IsSynced")
                         .HasColumnType("bit");
 

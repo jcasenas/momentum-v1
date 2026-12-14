@@ -465,6 +465,93 @@ namespace MomentumCRM.infrastructure.Migrations
                         });
                 });
 
+            modelBuilder.Entity("MomentumCRM.domain.entities.SubscriptionRequest", b =>
+                {
+                    b.Property<int>("SubscriptionRequestId")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int");
+
+                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("SubscriptionRequestId"));
+
+                    b.Property<DateTime?>("AppliedAt")
+                        .HasColumnType("datetime2");
+
+                    b.Property<int>("CompanyId")
+                        .HasColumnType("int");
+
+                    b.Property<int>("CompanySubscriptionId")
+                        .HasColumnType("int");
+
+                    b.Property<int>("CurrentPlanId")
+                        .HasColumnType("int");
+
+                    b.Property<DateTime?>("DecidedAt")
+                        .HasColumnType("datetime2");
+
+                    b.Property<string>("DecidedBy")
+                        .HasMaxLength(100)
+                        .HasColumnType("nvarchar(100)");
+
+                    b.Property<string>("DecisionNote")
+                        .HasMaxLength(500)
+                        .HasColumnType("nvarchar(500)");
+
+                    b.Property<bool>("IsSynced")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("bit")
+                        .HasDefaultValue(false);
+
+                    b.Property<string>("Reason")
+                        .HasMaxLength(500)
+                        .HasColumnType("nvarchar(500)");
+
+                    b.Property<DateTime>("RequestedAt")
+                        .HasColumnType("datetime2");
+
+                    b.Property<string>("RequestedBy")
+                        .IsRequired()
+                        .HasMaxLength(100)
+                        .HasColumnType("nvarchar(100)");
+
+                    b.Property<int?>("RequestedPlanId")
+                        .HasColumnType("int");
+
+                    b.Property<string>("Status")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("nvarchar(20)");
+
+                    b.Property<Guid>("SyncId")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uniqueidentifier")
+                        .HasDefaultValueSql("NEWID()");
+
+                    b.Property<string>("Type")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("nvarchar(20)");
+
+                    b.Property<DateTime>("UpdatedAt")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("datetime2")
+                        .HasDefaultValueSql("SYSUTCDATETIME()");
+
+                    b.HasKey("SubscriptionRequestId");
+
+                    b.HasIndex("CompanySubscriptionId");
+
+                    b.HasIndex("CurrentPlanId");
+
+                    b.HasIndex("RequestedPlanId");
+
+                    b.HasIndex("SyncId")
+                        .IsUnique();
+
+                    b.HasIndex("CompanyId", "Status");
+
+                    b.ToTable("SubscriptionRequests");
+                });
+
             modelBuilder.Entity("MomentumCRM.domain.entities.SyncTombstone", b =>
                 {
                     b.Property<int>("TombstoneId")
@@ -713,6 +800,40 @@ namespace MomentumCRM.infrastructure.Migrations
                     b.Navigation("Company");
 
                     b.Navigation("Plan");
+                });
+
+            modelBuilder.Entity("MomentumCRM.domain.entities.SubscriptionRequest", b =>
+                {
+                    b.HasOne("MomentumCRM.domain.entities.Company", "Company")
+                        .WithMany()
+                        .HasForeignKey("CompanyId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("MomentumCRM.domain.entities.CompanySubscription", "Subscription")
+                        .WithMany()
+                        .HasForeignKey("CompanySubscriptionId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("MomentumCRM.domain.entities.SubscriptionPlan", "CurrentPlan")
+                        .WithMany()
+                        .HasForeignKey("CurrentPlanId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("MomentumCRM.domain.entities.SubscriptionPlan", "RequestedPlan")
+                        .WithMany()
+                        .HasForeignKey("RequestedPlanId")
+                        .OnDelete(DeleteBehavior.Restrict);
+
+                    b.Navigation("Company");
+
+                    b.Navigation("CurrentPlan");
+
+                    b.Navigation("RequestedPlan");
+
+                    b.Navigation("Subscription");
                 });
 
             modelBuilder.Entity("MomentumCRM.domain.entities.TermsAcceptance", b =>

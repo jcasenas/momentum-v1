@@ -1,6 +1,6 @@
 ﻿using Microsoft.Data.SqlClient;
 using Microsoft.EntityFrameworkCore;
-using MomentumCRM.domain.dtos;
+using MomentumCRM.domain.entities;
 using MomentumCRM.infrastructure.data;
 using MomentumCRM.infrastructure.sync;
 
@@ -28,7 +28,7 @@ namespace MomentumCRM.api.services
         private readonly IConfiguration _config;
         private readonly ILogger<SyncService> _log;
         private readonly SemaphoreSlim _gate = new SemaphoreSlim(1, 1);
-        private SyncStatusDto _last = new SyncStatusDto();
+        private SyncStatus _last = new SyncStatus();
 
         public SyncService(IServiceScopeFactory scopes, TenantDbContextFactory tenants, IConfiguration config, ILogger<SyncService> log)
         {
@@ -79,9 +79,9 @@ namespace MomentumCRM.api.services
         }
 
         // What the screen shows: the last run plus how many local changes are waiting right now
-        public SyncStatusDto GetStatus()
+        public SyncStatus GetStatus()
         {
-            var status = new SyncStatusDto
+            var status = new SyncStatus
             {
                 Configured = Configured,
                 Online = _last.Online,
@@ -121,7 +121,7 @@ namespace MomentumCRM.api.services
             return total;
         }
 
-        public async Task<SyncStatusDto> RunAsync()
+        public async Task<SyncStatus> RunAsync()
         {
             if (!await _gate.WaitAsync(0))
             {
@@ -143,9 +143,9 @@ namespace MomentumCRM.api.services
             return status;
         }
 
-        private SyncStatusDto RunCore()
+        private SyncStatus RunCore()
         {
-            var status = new SyncStatusDto { Configured = Configured, LastRunUtc = DateTime.UtcNow };
+            var status = new SyncStatus { Configured = Configured, LastRunUtc = DateTime.UtcNow };
 
             if (!Configured)
             {

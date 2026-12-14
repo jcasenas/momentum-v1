@@ -22,6 +22,11 @@
         // Screen-only (ignored in MasterCrmDbContext, never saved): how many subscriptions use this plan
         public int AgenciesUsing { get; set; }
 
+        // Read-only shortcuts for "does the plan include this?" (no setter, so they are never saved)
+        public bool BusinessIntelligence => HasBusinessIntelligence;
+
+        public bool Branching => MaxBranches > 0;
+
         // So a ComboBox shows "Multi-Branch (30 users, up to 5 branches, with BI)"
         public override string ToString()
         {

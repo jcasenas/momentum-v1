@@ -107,6 +107,29 @@
     </Compile>
     <Compile Include="ReportGeneration\ReportBuilder.cs" />
     <Compile Include="ReportGeneration\ReportTable.cs" />
+    <Compile Include="Shared\Helpers\AgencyPreviewSetting.cs" />
+    <Compile Include="SubscriptionAndTerms\SuperAdmin\AgencyPreviewForm.cs">
+      <SubType>Form</SubType>
+    </Compile>
+    <Compile Include="SubscriptionAndTerms\SuperAdmin\AgencyPreviewForm.Designer.cs">
+      <DependentUpon>AgencyPreviewForm.cs</DependentUpon>
+    </Compile>
+    <Compile Include="SubscriptionAndTerms\Admin\CancelRequestDialog.cs">
+      <SubType>Form</SubType>
+    </Compile>
+    <Compile Include="SubscriptionAndTerms\SuperAdmin\DecisionDialog.cs">
+      <SubType>Form</SubType>
+    </Compile>
+    <Compile Include="SubscriptionAndTerms\Admin\PlanRequestDialog.cs">
+      <SubType>Form</SubType>
+    </Compile>
+    <Compile Include="Shared\SubscriptionRequestClient.cs" />
+    <Compile Include="SubscriptionAndTerms\SuperAdmin\SubscriptionRequestsDialog.cs">
+      <SubType>Form</SubType>
+    </Compile>
+    <Compile Include="SubscriptionAndTerms\SuperAdmin\SubscriptionRequestsDialog.Designer.cs">
+      <DependentUpon>SubscriptionRequestsDialog.cs</DependentUpon>
+    </Compile>
     <Compile Include="UserManagement\AgencyDialog.cs">
       <SubType>Form</SubType>
     </Compile>
@@ -119,7 +142,7 @@
     <Compile Include="UserManagement\ChangePasswordDialog.cs">
       <SubType>Form</SubType>
     </Compile>
-    <Compile Include="SubscriptionAndTerms\ChangePlanDialog.cs">
+    <Compile Include="SubscriptionAndTerms\SuperAdmin\ChangePlanDialog.cs">
       <SubType>Form</SubType>
     </Compile>
     <Compile Include="BIDashboard\ChartDetailDialog.cs">
@@ -179,7 +202,7 @@
     <Compile Include="PaymentRecording\PaymentDialog.Designer.cs">
       <DependentUpon>PaymentDialog.cs</DependentUpon>
     </Compile>
-    <Compile Include="SubscriptionAndTerms\PlanDialog.cs">
+    <Compile Include="SubscriptionAndTerms\SuperAdmin\PlanDialog.cs">
       <SubType>Form</SubType>
     </Compile>
     <Compile Include="ContentDeliverableSubmission\PlatformCaptionEditor.cs">
@@ -191,7 +214,7 @@
     <Compile Include="PromotionManagement\PromotionDialog.Designer.cs">
       <DependentUpon>PromotionDialog.cs</DependentUpon>
     </Compile>
-    <Compile Include="SubscriptionAndTerms\PublishTermsDialog.cs">
+    <Compile Include="SubscriptionAndTerms\SuperAdmin\PublishTermsDialog.cs">
       <SubType>Form</SubType>
     </Compile>
     <Compile Include="ReportGeneration\ReportsForm.cs">
@@ -218,10 +241,10 @@
     <Compile Include="Shared\ShellForm.Designer.cs">
       <DependentUpon>ShellForm.cs</DependentUpon>
     </Compile>
-    <Compile Include="SubscriptionAndTerms\TermsDialog.cs">
+    <Compile Include="Shared\TermsDialog.cs">
       <SubType>Form</SubType>
     </Compile>
-    <Compile Include="SubscriptionAndTerms\TermsDialog.Designer.cs">
+    <Compile Include="Shared\TermsDialog.Designer.cs">
       <DependentUpon>TermsDialog.cs</DependentUpon>
     </Compile>
     <Compile Include="RetainerAndContractManagement\TierDialog.cs">
@@ -255,20 +278,10 @@
     <Compile Include="Shared\Helpers\Painter.cs" />
     <Compile Include="Shared\Helpers\PhoneFormats.cs" />
     <Compile Include="Shared\Helpers\PhoneInput.cs" />
-    <Compile Include="SubscriptionAndTerms\PlatformInsights.cs" />
+    <Compile Include="SubscriptionAndTerms\SuperAdmin\PlatformInsights.cs" />
     <Compile Include="ReportGeneration\ReportPdf.cs" />
     <Compile Include="Shared\Helpers\TextUtil.cs" />
     <Compile Include="Shared\Helpers\Theme.cs" />
-    <Compile Include="Shared\ErrorResponse.cs" />
-    <Compile Include="SubscriptionAndTerms\FeaturesDto.cs" />
-    <Compile Include="UserManagement\LoginResponse.cs" />
-    <Compile Include="PaymentRecording\NotificationDto.cs" />
-    <Compile Include="PaymentRecording\OverdueDto.cs" />
-    <Compile Include="PaymentRecording\PaymentDto.cs" />
-    <Compile Include="PaymentRecording\PaymentLedgerDto.cs" />
-    <Compile Include="PaymentRecording\PaymentPolicyDto.cs" />
-    <Compile Include="SubscriptionAndTerms\PlatformDto.cs" />
-    <Compile Include="Shared\SyncStatusDto.cs" />
     <Compile Include="UserManagement\UserSession.cs" />
     <Compile Include="Program.cs" />
     <Compile Include="Properties\AssemblyInfo.cs" />
@@ -281,17 +294,17 @@
     <Compile Include="ContentRequestManagement\ContentRequestClient.cs" />
     <Compile Include="CustomerManagement\CustomerClient.cs" />
     <Compile Include="BIDashboard\DashboardClient.cs" />
-    <Compile Include="SubscriptionAndTerms\FeaturesClient.cs" />
+    <Compile Include="Shared\FeaturesClient.cs" />
     <Compile Include="FeedbackAndInquiryRecording\InteractionClient.cs" />
     <Compile Include="PaymentRecording\NotificationClient.cs" />
     <Compile Include="PaymentRecording\PaymentClient.cs" />
     <Compile Include="PaymentRecording\PaymentPolicyClient.cs" />
-    <Compile Include="SubscriptionAndTerms\PlatformClient.cs" />
+    <Compile Include="SubscriptionAndTerms\SuperAdmin\PlatformClient.cs" />
     <Compile Include="ContentDeliverableSubmission\ProductionClient.cs" />
     <Compile Include="UserManagement\ProfileClient.cs" />
     <Compile Include="PromotionManagement\PromotionClient.cs" />
     <Compile Include="ReportGeneration\ReportClient.cs" />
-    <Compile Include="SubscriptionAndTerms\SubscriptionClient.cs" />
+    <Compile Include="SubscriptionAndTerms\Admin\SubscriptionClient.cs" />
     <Compile Include="Shared\SyncClient.cs" />
     <Compile Include="UserManagement\UserClient.cs" />
     <Compile Include="Shared\UIComponents\AvatarBox.cs">
@@ -402,16 +415,16 @@
     <Compile Include="Shared\PlaceholderScreen.cs">
       <SubType>UserControl</SubType>
     </Compile>
-    <Compile Include="SubscriptionAndTerms\PlatformOverviewScreen.cs">
+    <Compile Include="SubscriptionAndTerms\SuperAdmin\PlatformOverviewScreen.cs">
       <SubType>UserControl</SubType>
     </Compile>
-    <Compile Include="SubscriptionAndTerms\PlatformOverviewScreen.Designer.cs">
+    <Compile Include="SubscriptionAndTerms\SuperAdmin\PlatformOverviewScreen.Designer.cs">
       <DependentUpon>PlatformOverviewScreen.cs</DependentUpon>
     </Compile>
-    <Compile Include="SubscriptionAndTerms\PlatformTermsScreen.cs">
+    <Compile Include="SubscriptionAndTerms\SuperAdmin\PlatformTermsScreen.cs">
       <SubType>UserControl</SubType>
     </Compile>
-    <Compile Include="SubscriptionAndTerms\PlatformTermsScreen.Designer.cs">
+    <Compile Include="SubscriptionAndTerms\SuperAdmin\PlatformTermsScreen.Designer.cs">
       <DependentUpon>PlatformTermsScreen.cs</DependentUpon>
     </Compile>
     <Compile Include="ContentDeliverableSubmission\ProductionScreen.cs">
@@ -450,22 +463,22 @@
     <Compile Include="Shared\SettingsTabsScreen.cs">
       <SubType>UserControl</SubType>
     </Compile>
-    <Compile Include="SubscriptionAndTerms\SubscriptionPlansScreen.cs">
+    <Compile Include="SubscriptionAndTerms\SuperAdmin\SubscriptionPlansScreen.cs">
       <SubType>UserControl</SubType>
     </Compile>
-    <Compile Include="SubscriptionAndTerms\SubscriptionPlansScreen.Designer.cs">
+    <Compile Include="SubscriptionAndTerms\SuperAdmin\SubscriptionPlansScreen.Designer.cs">
       <DependentUpon>SubscriptionPlansScreen.cs</DependentUpon>
     </Compile>
-    <Compile Include="SubscriptionAndTerms\SubscriptionsScreen.cs">
+    <Compile Include="SubscriptionAndTerms\SuperAdmin\SubscriptionsScreen.cs">
       <SubType>UserControl</SubType>
     </Compile>
-    <Compile Include="SubscriptionAndTerms\SubscriptionsScreen.Designer.cs">
+    <Compile Include="SubscriptionAndTerms\SuperAdmin\SubscriptionsScreen.Designer.cs">
       <DependentUpon>SubscriptionsScreen.cs</DependentUpon>
     </Compile>
-    <Compile Include="SubscriptionAndTerms\SubscriptionTermsScreen.cs">
+    <Compile Include="SubscriptionAndTerms\Admin\SubscriptionTermsScreen.cs">
       <SubType>UserControl</SubType>
     </Compile>
-    <Compile Include="SubscriptionAndTerms\SubscriptionTermsScreen.Designer.cs">
+    <Compile Include="SubscriptionAndTerms\Admin\SubscriptionTermsScreen.Designer.cs">
       <DependentUpon>SubscriptionTermsScreen.cs</DependentUpon>
     </Compile>
     <Compile Include="UserManagement\UsersScreen.cs">

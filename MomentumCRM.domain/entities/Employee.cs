@@ -27,6 +27,9 @@ namespace MomentumCRM.domain.entities
 
         public bool IsActive { get; set; } = true;
 
+        // Soft delete: an archived user is also inactive, can't sign in and can't be edited. Their history stays. An Admin can restore them.
+        public bool IsArchived { get; set; }
+
         public Branch? Branch { get; set; }
 
         // Screen-only fields. Not saved (ignored in TenantCrmDbContext).
@@ -35,6 +38,9 @@ namespace MomentumCRM.domain.entities
 
         // Only sent by the client when adding a user. Never returned, never saved here (it goes to Identity in Master).
         public string? Password { get; set; }
+
+        // Only sent when a person changes their own password (Password is then the new one). Never returned, never saved.
+        public string? CurrentPassword { get; set; }
 
         public string? BranchName { get; set; }
 

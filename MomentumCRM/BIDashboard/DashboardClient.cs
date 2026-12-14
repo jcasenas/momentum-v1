@@ -18,6 +18,8 @@ namespace MomentumCRM.Services
     // Asks the API for the plain lists behind the Dashboard and works the numbers out here
     public class DashboardClient
     {
+        public const int MaxDays = 182;   // about 6 months
+
         private readonly ApiClient _api;
 
         public DashboardClient(ApiClient api)
@@ -30,18 +32,24 @@ namespace MomentumCRM.Services
             return r.Success && r.Data != null ? null : (r.Error ?? "The dashboard could not be loaded.");
         }
 
-        // weeks: how far back the output and platform charts go. branchId null = all branches.
-        public async Task<DashboardResult> GetAsync(int weeks, int? branchId)
+        // The time-based charts (output, revenue, new customers) cover from..to; the rest shows how things stand now.
+        // branchId null = all branches. The range is held to 6 months.
+        public async Task<DashboardResult> GetAsync(DateTime from, DateTime to, int? branchId)
         {
-            weeks = Math.Min(Math.Max(weeks, 2), 26);
+            from = from.Date;
+            to = to.Date;
+            if (to < from) to = from;
+            if ((to - from).TotalDays > MaxDays) from = to.AddDays(-MaxDays);
+
             string b = branchId.HasValue ? "?branchId=" + branchId.Value : "";
+            string paymentsUrl = "api/dashboard/payments?from=" + from.ToString("yyyy-MM-dd") + (branchId.HasValue ? "&branchId=" + branchId.Value : "");
 
             var customers = _api.GetAsync<List<Customer>>("api/dashboard/customers" + b);
             var requests = _api.GetAsync<List<ContentRequest>>("api/dashboard/requests" + b);
             var interactions = _api.GetAsync<List<CustomerInteraction>>("api/dashboard/interactions" + b);
             var contracts = _api.GetAsync<List<Contract>>("api/dashboard/contracts" + b);
             var deliverables = _api.GetAsync<List<Deliverable>>("api/dashboard/deliverables" + b);
-            var payments = _api.GetAsync<List<Payment>>("api/dashboard/payments" + b);
+            var payments = _api.GetAsync<List<Payment>>(paymentsUrl);
             var retainers = _api.GetAsync<List<Retainer>>("api/dashboard/retainers" + b);
             await Task.WhenAll(new Task[] { customers, requests, interactions, contracts, deliverables, payments, retainers });
 
@@ -55,22 +63,22 @@ namespace MomentumCRM.Services
             return new DashboardResult
             {
                 Success = true,
-                Data = Build(weeks, customers.Result.Data, requests.Result.Data, interactions.Result.Data, contracts.Result.Data,
+                Data = Build(from, to, customers.Result.Data, requests.Result.Data, interactions.Result.Data, contracts.Result.Data,
                              deliverables.Result.Data, payments.Result.Data, retainers.Result.Data)
             };
         }
 
-        private static DashboardView Build(int weeks, List<Customer> customers, List<ContentRequest> requests, List<CustomerInteraction> interactions,
+        private static DashboardView Build(DateTime from, DateTime to, List<Customer> customers, List<ContentRequest> requests, List<CustomerInteraction> interactions,
                                            List<Contract> contracts, List<Deliverable> deliverables, List<Payment> payments, List<Retainer> retainers)
         {
             DateTime today = DateTime.Today;
-            DateTime firstWeek = StartOfWeek(today).AddDays(-7 * (weeks - 1));
-            DateTime firstMonth = new DateTime(today.Year, today.Month, 1).AddMonths(-5);
 
             var v = new DashboardView
             {
                 ActiveCustomers = customers.Count(c => c.Status == CustomerStatus.Active),
-                NewCustomersThisQuarter = customers.Count(c => c.DateAdded >= today.AddDays(-90)),
+                NewCustomers = customers.Count(c => c.DateAdded >= from && c.DateAdded < to.AddDays(1)),
+                RangeFrom = from,
+                RangeTo = to,
                 PendingApprovals = requests.Count,
                 PendingDueSoon = requests.Count(r => r.DueDate.HasValue && r.DueDate.Value <= today.AddDays(7)),
                 OpenInteractions = interactions.Count,
@@ -78,30 +86,32 @@ namespace MomentumCRM.Services
                 ContractsExpiring = contracts.Count
             };
 
-            // Deliverables created per week
-            for (int i = 0; i < weeks; i++)
+            // Deliverables created per week. The first and last week only count the days inside the range.
+            for (DateTime start = StartOfWeek(from); start <= to; start = start.AddDays(7))
             {
-                DateTime start = firstWeek.AddDays(7 * i);
+                DateTime lo = start < from ? from : start;
+                DateTime hi = start.AddDays(7) > to.AddDays(1) ? to.AddDays(1) : start.AddDays(7);
                 v.OutputByWeek.Add(new WeekCount
                 {
                     WeekStart = start,
-                    Count = deliverables.Count(d => d.CreatedAt.Date >= start && d.CreatedAt.Date < start.AddDays(7))
+                    Count = deliverables.Count(d => d.CreatedAt.Date >= lo && d.CreatedAt.Date < hi)
                 });
             }
             v.OutputTotal = v.OutputByWeek.Sum(w => w.Count);
 
             // One count per platform a deliverable is posted on
-            var recent = deliverables.Where(d => d.CreatedAt >= firstWeek).ToList();
+            var recent = deliverables.Where(d => d.CreatedAt.Date >= from && d.CreatedAt.Date <= to).ToList();
             foreach (Platform p in Enum.GetValues(typeof(Platform)))
                 v.Platforms.Add(new LabelCount { Label = p.ToString(), Count = recent.Sum(d => d.Platforms.Count(x => x.Platform == p)) });
 
             foreach (DeliverableStatus s in Enum.GetValues(typeof(DeliverableStatus)))
                 v.Pipeline.Add(new LabelCount { Label = s.ToString(), Count = deliverables.Count(d => d.Status == s) });
 
-            // Revenue for the last six months against what the Active retainers should bring in
-            for (int i = 0; i < 6; i++)
+            // Revenue for each month the range touches, against what the Active retainers should bring in
+            DateTime firstMonth = new DateTime(from.Year, from.Month, 1);
+            DateTime lastMonth = new DateTime(to.Year, to.Month, 1);
+            for (DateTime month = firstMonth; month <= lastMonth; month = month.AddMonths(1))
             {
-                DateTime month = firstMonth.AddMonths(i);
                 v.Revenue.Add(new MonthAmount
                 {
                     Month = month,

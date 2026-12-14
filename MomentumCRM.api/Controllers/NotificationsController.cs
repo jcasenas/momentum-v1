@@ -2,7 +2,7 @@ using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
 using MomentumCRM.api.services;
-using MomentumCRM.domain.dtos;
+using MomentumCRM.domain.session;
 using MomentumCRM.domain.entities;
 using MomentumCRM.domain.enums;
 using MomentumCRM.domain.rules;
@@ -181,7 +181,7 @@ namespace MomentumCRM.api.Controllers
 
         private BadRequestObjectResult Problems(string message)
         {
-            return BadRequest(new ErrorResponse { Errors = new List<string> { message } });
+            return BadRequest(new { Errors = new List<string> { message } });
         }
 
         // Fills in the names for the screen and removes the navigation properties

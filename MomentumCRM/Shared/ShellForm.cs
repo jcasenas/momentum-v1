@@ -323,7 +323,7 @@ namespace MomentumCRM.Forms
                 MessageBox.Show(this, result.Data.Message + "\r\n\r\n" + string.Join("\r\n", result.Data.Errors.Take(5)), "Sync");
         }
 
-        private void ShowSync(SyncStatusDto s)
+        private void ShowSync(SyncStatus s)
         {
             _syncPanel.Visible = s.Configured;
             if (!s.Configured) return;

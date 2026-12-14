@@ -2,7 +2,7 @@ using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
 using MomentumCRM.api.services;
-using MomentumCRM.domain.dtos;
+using MomentumCRM.domain.session;
 using MomentumCRM.domain.entities;
 using MomentumCRM.domain.enums;
 using MomentumCRM.domain.rules;
@@ -44,7 +44,7 @@ namespace MomentumCRM.api.Controllers
             if (session.Role != Role.Admin) return Forbid();
 
             var errors = PaymentPolicyRules.Validate(request);
-            if (errors.Count > 0) return BadRequest(new ErrorResponse { Errors = errors });
+            if (errors.Count > 0) return BadRequest(new { Errors = errors });
 
             using var ctx = _tenants.Create(session.CompanyCode, session.ServerName, session.DatabaseName);
 

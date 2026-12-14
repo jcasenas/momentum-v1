@@ -70,8 +70,8 @@ namespace MomentumCRM.Helpers
                 TableTitle = "Deliverables created in this period",
                 ReportKind = "production",
                 FilterColumns = new[] { "Status", "Customer" },
-                From = weeks.Count > 0 ? weeks[0].WeekStart : DateTime.Today.AddDays(-42),
-                To = DateTime.Today
+                From = d.RangeFrom != default(DateTime) ? d.RangeFrom : (weeks.Count > 0 ? weeks[0].WeekStart : DateTime.Today.AddDays(-42)),
+                To = d.RangeTo != default(DateTime) ? d.RangeTo : DateTime.Today
             };
             foreach (WeekCount w in weeks) x.Rows.Add(new[] { "Week of " + w.WeekStart.ToString("MMM d"), w.Count.ToString() });
 
@@ -116,8 +116,8 @@ namespace MomentumCRM.Helpers
                 TableTitle = "Deliverables created in this period",
                 ReportKind = "production",
                 FilterColumns = new[] { "Status", "Customer" },
-                From = (d.OutputByWeek != null && d.OutputByWeek.Count > 0) ? d.OutputByWeek[0].WeekStart : DateTime.Today.AddDays(-42),
-                To = DateTime.Today
+                From = d.RangeFrom != default(DateTime) ? d.RangeFrom : ((d.OutputByWeek != null && d.OutputByWeek.Count > 0) ? d.OutputByWeek[0].WeekStart : DateTime.Today.AddDays(-42)),
+                To = d.RangeTo != default(DateTime) ? d.RangeTo : DateTime.Today
             };
             int total = list.Sum(p => p.Count);
             foreach (LabelCount p in list.OrderByDescending(p => p.Count))
@@ -192,8 +192,8 @@ namespace MomentumCRM.Helpers
                 TableTitle = "Payments received (by date paid)",
                 ReportKind = "payments",
                 FilterColumns = new[] { "Month", "Tier", "Status" },
-                From = months.Count > 0 ? months[0].Month : new DateTime(DateTime.Today.Year, DateTime.Today.Month, 1).AddMonths(-5),
-                To = DateTime.Today
+                From = d.RangeFrom != default(DateTime) ? d.RangeFrom : (months.Count > 0 ? months[0].Month : new DateTime(DateTime.Today.Year, DateTime.Today.Month, 1).AddMonths(-5)),
+                To = d.RangeTo != default(DateTime) ? d.RangeTo : DateTime.Today
             };
             foreach (MonthAmount m in months)
                 x.Rows.Add(new[] { m.Month.ToString("MMMM yyyy"), Php(m.Amount) + "  (" + Percent((double)m.Amount, (double)d.RevenueTarget) + ")" });

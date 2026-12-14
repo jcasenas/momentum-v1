@@ -9,6 +9,8 @@
         private System.Windows.Forms.Label lblTitle;
         private System.Windows.Forms.Label lblSubtitle;
         private System.Windows.Forms.Button btnTestAll;
+        private System.Windows.Forms.CheckBox chkPreview;
+        private System.Windows.Forms.Button btnPreview;
 
         private System.Windows.Forms.Panel cardPanel;
         private System.Windows.Forms.Label lblCardTitle;
@@ -39,6 +41,8 @@
             this.lblTitle = new System.Windows.Forms.Label();
             this.lblSubtitle = new System.Windows.Forms.Label();
             this.btnTestAll = new System.Windows.Forms.Button();
+            this.chkPreview = new System.Windows.Forms.CheckBox();
+            this.btnPreview = new System.Windows.Forms.Button();
             this.cardPanel = new System.Windows.Forms.Panel();
             this.grid = new System.Windows.Forms.DataGridView();
             this.colAgency = new System.Windows.Forms.DataGridViewTextBoxColumn();
@@ -64,6 +68,8 @@
             this.headerPanel.Controls.Add(this.lblTitle);
             this.headerPanel.Controls.Add(this.lblSubtitle);
             this.headerPanel.Controls.Add(this.btnTestAll);
+            this.headerPanel.Controls.Add(this.chkPreview);
+            this.headerPanel.Controls.Add(this.btnPreview);
             this.headerPanel.Dock = System.Windows.Forms.DockStyle.Top;
             this.headerPanel.Size = new System.Drawing.Size(1000, 110);
 
@@ -99,6 +105,28 @@
             this.btnTestAll.Location = new System.Drawing.Point(758, 24);
             this.btnTestAll.Size = new System.Drawing.Size(210, 44);
             this.btnTestAll.Text = "Test all connections";
+
+            // chkPreview: turns on the agency preview (a mock of what an agency Admin sees, with sample data)
+            this.chkPreview.Anchor = ((System.Windows.Forms.AnchorStyles)((System.Windows.Forms.AnchorStyles.Top | System.Windows.Forms.AnchorStyles.Right)));
+            this.chkPreview.AutoSize = false;
+            this.chkPreview.Font = new System.Drawing.Font("Segoe UI", 9.5F, System.Drawing.FontStyle.Bold);
+            this.chkPreview.Location = new System.Drawing.Point(400, 34);
+            this.chkPreview.Size = new System.Drawing.Size(210, 28);
+            this.chkPreview.Text = "Agency preview mode";
+            this.chkPreview.UseVisualStyleBackColor = true;
+
+            // btnPreview: opens the preview (only shown while the preview mode is on)
+            this.btnPreview.Anchor = ((System.Windows.Forms.AnchorStyles)((System.Windows.Forms.AnchorStyles.Top | System.Windows.Forms.AnchorStyles.Right)));
+            this.btnPreview.BackColor = System.Drawing.Color.White;
+            this.btnPreview.FlatAppearance.BorderColor = System.Drawing.Color.FromArgb(48, 92, 222);
+            this.btnPreview.FlatStyle = System.Windows.Forms.FlatStyle.Flat;
+            this.btnPreview.Font = new System.Drawing.Font("Segoe UI", 10.5F, System.Drawing.FontStyle.Bold);
+            this.btnPreview.ForeColor = System.Drawing.Color.FromArgb(48, 92, 222);
+            this.btnPreview.Location = new System.Drawing.Point(620, 24);
+            this.btnPreview.Size = new System.Drawing.Size(128, 44);
+            this.btnPreview.Text = "Open preview";
+            this.btnPreview.UseVisualStyleBackColor = false;
+            this.btnPreview.Visible = false;
 
             // cardPanel
             this.cardPanel.BackColor = System.Drawing.Color.FromArgb(14, 28, 67);

@@ -1,8 +1,8 @@
-﻿using Microsoft.AspNetCore.Authorization;
+using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
 using MomentumCRM.api.services;
-using MomentumCRM.domain.dtos;
+using MomentumCRM.domain.session;
 using MomentumCRM.domain.entities;
 using MomentumCRM.domain.enums;
 using MomentumCRM.domain.rules;
@@ -82,7 +82,7 @@ namespace MomentumCRM.api.Controllers
         public ActionResult<int> Add(InteractionKind kind, CustomerInteraction request)
         {
             var errors = InteractionRules.Validate(kind, request);
-            if (errors.Count > 0) return BadRequest(new ErrorResponse { Errors = errors });
+            if (errors.Count > 0) return BadRequest(new { Errors = errors });
 
             var session = TokenService.ReadSession(User);
             using var ctx = _tenants.Create(session.CompanyCode, session.ServerName, session.DatabaseName);
@@ -109,7 +109,7 @@ namespace MomentumCRM.api.Controllers
         public IActionResult Update(InteractionKind kind, int id, CustomerInteraction request)
         {
             var errors = InteractionRules.Validate(kind, request);
-            if (errors.Count > 0) return BadRequest(new ErrorResponse { Errors = errors });
+            if (errors.Count > 0) return BadRequest(new { Errors = errors });
 
             var session = TokenService.ReadSession(User);
             using var ctx = _tenants.Create(session.CompanyCode, session.ServerName, session.DatabaseName);

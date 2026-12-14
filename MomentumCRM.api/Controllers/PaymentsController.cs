@@ -1,8 +1,8 @@
-﻿using Microsoft.AspNetCore.Authorization;
+using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
 using MomentumCRM.api.services;
-using MomentumCRM.domain.dtos;
+using MomentumCRM.domain.session;
 using MomentumCRM.domain.entities;
 using MomentumCRM.domain.enums;
 using MomentumCRM.domain.rules;
@@ -289,7 +289,7 @@ namespace MomentumCRM.api.Controllers
 
         private BadRequestObjectResult Problems(List<string> errors)
         {
-            return BadRequest(new ErrorResponse { Errors = errors });
+            return BadRequest(new { Errors = errors });
         }
 
         // A Manager's request that is still waiting

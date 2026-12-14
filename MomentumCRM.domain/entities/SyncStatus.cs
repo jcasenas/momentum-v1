@@ -1,10 +1,10 @@
 ﻿using System;
 using System.Collections.Generic;
 
-namespace MomentumCRM.domain.dtos
+namespace MomentumCRM.domain.entities
 {
-    // Where the local-to-cloud sync stands
-    public class SyncStatusDto
+    // Where the local-to-cloud sync stands. It is worked out while the app runs, so it is not a table (it is not in any DbContext).
+    public class SyncStatus
     {
         public bool Configured { get; set; }          // the cloud connection strings are in the settings
 

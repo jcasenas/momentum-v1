@@ -1,8 +1,8 @@
-﻿using Microsoft.AspNetCore.Authorization;
+using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
 using MomentumCRM.api.services;
-using MomentumCRM.domain.dtos;
+using MomentumCRM.domain.session;
 using MomentumCRM.domain.entities;
 using MomentumCRM.domain.enums;
 using MomentumCRM.domain.rules;
@@ -107,7 +107,7 @@ namespace MomentumCRM.api.Controllers
         public ActionResult<int> Publish(TermsVersion request)
         {
             var errors = PlatformRules.ValidateTerms(request);
-            if (errors.Count > 0) return BadRequest(new ErrorResponse { Errors = errors });
+            if (errors.Count > 0) return BadRequest(new { Errors = errors });
 
             int? highest = _master.TermsVersions.Max(t => (int?)t.Version);
             var terms = new TermsVersion

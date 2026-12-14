@@ -4,6 +4,7 @@ using System.Threading.Tasks;
 using System.Windows.Forms;
 using MomentumCRM.Helpers;
 using MomentumCRM.Models;
+using MomentumCRM.Services;
 using MomentumCRM.UIComponents;
 
 namespace MomentumCRM.Forms
@@ -23,16 +24,16 @@ namespace MomentumCRM.Forms
             lblMessage.Text = "";
             btnLogin.Enabled = false;
 
-            LoginResponse result = await App.Auth.LoginAsync(txtUsername.Text.Trim(), txtPassword.Text);
+            ApiResponse<UserSession> result = await App.Auth.LoginAsync(txtUsername.Text.Trim(), txtPassword.Text);
 
             btnLogin.Enabled = true;
-            if (!result.Success)
+            if (!result.Success || result.Data == null)
             {
-                lblMessage.Text = result.Message;
+                lblMessage.Text = result.Error;
                 return;
             }
 
-            App.Session = result.Session;
+            App.Session = result.Data;
 
             var shell = new ShellForm();
             shell.FormClosed += (s, e) =>

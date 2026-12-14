@@ -1,5 +1,6 @@
 ﻿namespace MomentumCRM.Models
 {
+    // Who is logged in. The login answer fills it in (Token and NeedsTerms only come with the login).
     public class UserSession
     {
         public int EmployeeId { get; set; }
@@ -14,5 +15,7 @@
         public string CountryCode { get; set; }
         public bool IsSuperAdmin { get; set; }
         public bool BranchingEnabled { get; set; }
+        public string Token { get; set; }
+        public bool NeedsTerms { get; set; }
     }
 }

@@ -24,11 +24,25 @@ namespace MomentumCRM.UserControls
         private readonly Dictionary<ChartCard, ChartInsight> _insights = new Dictionary<ChartCard, ChartInsight>();
         private DashboardView _view;                                  // what the charts were last built from
         private List<Payment> _overdue = new List<Payment>();         // the Payment Lapse list
+        private DateTime _lastFrom, _lastTo;                          // the last valid range, put back when a pick is refused
+        private bool _settingRange;
 
         // The Shell listens and opens the menu item with this title
         public event Action<string> NavigateRequested;
         // Open a page already filtered: (menu title, preset)
         public event Action<string, string> NavigatePresetRequested;
+
+        // The Super Admin's agency preview shows this screen with made-up numbers and no API calls
+        [ThreadStatic] private static bool _sampleMode;
+        [ThreadStatic] private static bool _sampleBi;
+
+        public static DashboardScreen CreateSample(bool businessIntelligence)
+        {
+            _sampleMode = true;
+            _sampleBi = businessIntelligence;
+            try { return new DashboardScreen(); }
+            finally { _sampleMode = false; }
+        }
 
         public DashboardScreen()
         {
@@ -42,18 +56,24 @@ namespace MomentumCRM.UserControls
             contracts.Kind = ChartKind.Rows; contracts.Eyebrow = "Contracts"; contracts.Title = "Expiring within 30 days";
             portfolio.Kind = ChartKind.Rows; portfolio.Eyebrow = "Portfolio health"; portfolio.Title = "Customers by status"; portfolio.BarsInRows = true;
 
-            if (IsDesignTime)
+            if (IsDesignTime || _sampleMode)
             {
-                ShowDesignPreview();   // sample numbers so the Designer (and a presentation of it) shows a real-looking page
+                _bi = !_sampleMode || _sampleBi;
+                ShowDesignPreview();   // sample numbers so the Designer (and the agency preview) shows a real-looking page
+                if (!_bi) ApplyPlan();
                 return;
             }
 
             _client = new DashboardClient(App.Api);
             lblEyebrow.Text = App.Session.Role == "Admin" ? "ADMIN WORKSPACE" : "MANAGER WORKSPACE";
 
-            cboPeriod.Items.AddRange(new object[] { "Last 4 weeks", "Last 6 weeks", "Last 12 weeks" });
-            cboPeriod.SelectedIndex = 1;
-            cboPeriod.SelectedIndexChanged += async (s, e) => await RunAsync(LoadAsync, "Dashboard");
+            // The date range for the output, revenue and new-customer figures (the rest shows how things stand today)
+            dtpFrom.MaxDate = dtpTo.MaxDate = DateTime.Today;
+            _lastTo = DateTime.Today;
+            _lastFrom = DateTime.Today.AddDays(-41);   // six weeks, as before
+            SetRange(_lastFrom, _lastTo);
+            dtpFrom.ValueChanged += async (s, e) => await RangeChangedAsync();
+            dtpTo.ValueChanged += async (s, e) => await RangeChangedAsync();
 
             // The KPI cards open the page they count. With Business Intelligence, a chart card first explains its data.
             string[] statTargets = { "Customers", "Content Requests", "Feedback & Inquiries", "Retainers & Contracts" };
@@ -117,7 +137,9 @@ namespace MomentumCRM.UserControls
 
             btnReports.Visible = false;
             btnActions.Visible = false;
-            cboPeriod.Visible = false;
+            dtpFrom.Visible = false;
+            dtpTo.Visible = false;
+            lblTo.Visible = false;
             lblOverviewSub.Text = "Charts and Reports (Business Intelligence) are not part of your plan.";
 
             foreach (ChartCard card in new[] { output, lapse, pipeline, revenue })
@@ -139,9 +161,34 @@ namespace MomentumCRM.UserControls
             return RunAsync(LoadAsync, "Dashboard");
         }
 
-        private int Weeks()
+        private void SetRange(DateTime from, DateTime to)
         {
-            return cboPeriod.SelectedIndex == 0 ? 4 : cboPeriod.SelectedIndex == 1 ? 6 : 12;
+            _settingRange = true;
+            dtpFrom.Value = from;
+            dtpTo.Value = to;
+            _settingRange = false;
+        }
+
+        // A new From or To: check it, then reload
+        private async Task RangeChangedAsync()
+        {
+            if (_settingRange) return;
+
+            DateTime from = dtpFrom.Value.Date, to = dtpTo.Value.Date;
+            string problem = null;
+            if (from > to) problem = "The From date must be on or before the To date.";
+            else if ((to - from).TotalDays > DashboardClient.MaxDays) problem = "Pick a range of up to 6 months.";
+
+            if (problem != null)
+            {
+                MessageBox.Show(FindForm(), problem, "Dashboard");
+                SetRange(_lastFrom, _lastTo);
+                return;
+            }
+
+            _lastFrom = from;
+            _lastTo = to;
+            await RunAsync(LoadAsync, "Dashboard");
         }
 
         private async Task LoadAsync()
@@ -156,7 +203,7 @@ namespace MomentumCRM.UserControls
             }
 
             int id = BeginLoad();
-            var result = await _client.GetAsync(Weeks(), App.BranchId);
+            var result = await _client.GetAsync(dtpFrom.Value.Date, dtpTo.Value.Date, App.BranchId);
             if (!IsLatest(id)) return;
 
             if (!result.Success || result.Data == null)
@@ -221,7 +268,7 @@ namespace MomentumCRM.UserControls
             stats.SetItems(
                 new[] { "Active Customers", "Pending Approvals", "Open Interactions", "Contracts Expiring" },
                 new[] { "42", "6", "11", "4" },
-                new[] { "+5 this quarter", "2 due within 7 days", "3 need a response", "Within 30 days" },
+                new[] { "+5 in this range", "2 due within 7 days", "3 need a response", "Within 30 days" },
                 new[] { Theme.Base, Hex("#F0A23C"), Hex("#8E5BD1"), Hex("#E0525E") });
 
             output.Labels = new[] { "Oct 27", "Nov 3", "Nov 10", "Nov 17", "Nov 24", "Dec 1" };
@@ -243,12 +290,16 @@ namespace MomentumCRM.UserControls
             revenue.BigText = "PHP 3.5M";
             revenue.SubText = "collected in 6 months";
 
+            contracts.Kind = _bi ? ChartKind.Countdown : ChartKind.Rows;
             contracts.Labels = new[] { "Sample Customer A", "Sample Customer B", "Sample Customer C" };
             contracts.RightTexts = new[] { "Dec 9 (4 days)", "Dec 18 (13 days)", "Dec 27 (22 days)" };
-            contracts.Values = new double[0];
+            contracts.Values = new double[] { 4, 13, 22 };
+            contracts.BarMax = 30;
+            contracts.Colors = new[] { Hex("#E0525E"), Hex("#F0A23C"), Theme.Base };
             contracts.BigText = "3";
             contracts.SubText = "contracts";
 
+            portfolio.Kind = _bi ? ChartKind.Pie : ChartKind.Rows;
             portfolio.Labels = new[] { "Active", "Prospect", "Paused", "Churned" };
             portfolio.Values = new double[] { 42, 9, 4, 3 };
             portfolio.RightTexts = new[] { "42", "9", "4", "3" };
@@ -269,7 +320,7 @@ namespace MomentumCRM.UserControls
             stats.SetItems(
                 new[] { "Active Customers", "Pending Approvals", "Open Interactions", "Contracts Expiring" },
                 new[] { d.ActiveCustomers.ToString(), d.PendingApprovals.ToString(), d.OpenInteractions.ToString(), d.ContractsExpiring.ToString() },
-                new[] { "+" + d.NewCustomersThisQuarter + " this quarter", d.PendingDueSoon + " due within 7 days", d.NeedResponse + " need a response", "Within 30 days" },
+                new[] { "+" + d.NewCustomers + " in this range", d.PendingDueSoon + " due within 7 days", d.NeedResponse + " need a response", "Within 30 days" },
                 new[] { Theme.Base, Hex("#F0A23C"), Hex("#8E5BD1"), Hex("#E0525E") });
 
             if (_bi) ShowCharts(d);
@@ -277,11 +328,25 @@ namespace MomentumCRM.UserControls
             // contracts about to end
             contracts.Labels = d.ExpiringContracts.Select(c => c.CustomerName).ToArray();
             contracts.RightTexts = d.ExpiringContracts.Select(c => c.ExpiryDate.ToString("MMM d") + " (" + c.DaysLeft + (c.DaysLeft == 1 ? " day)" : " days)")).ToArray();
-            contracts.Values = new double[0];
+            if (_bi)
+            {
+                // a chart: one bar per contract, as long as the days it has left, red inside the last week and amber inside two
+                contracts.Kind = ChartKind.Countdown;
+                contracts.Values = d.ExpiringContracts.Select(c => (double)Math.Max(c.DaysLeft, 0)).ToArray();
+                contracts.BarMax = 30;
+                contracts.Colors = d.ExpiringContracts.Select(c => c.DaysLeft <= 7 ? Hex("#E0525E") : c.DaysLeft <= 14 ? Hex("#F0A23C") : Theme.Base).ToArray();
+            }
+            else
+            {
+                // without Business Intelligence it stays a plain list
+                contracts.Kind = ChartKind.Rows;
+                contracts.Values = new double[0];
+            }
             contracts.BigText = d.ContractsExpiring.ToString();
             contracts.SubText = d.ContractsExpiring == 1 ? "contract" : "contracts";
 
-            // customers by status
+            // customers by status: a pie (without Business Intelligence it stays a plain list)
+            portfolio.Kind = _bi ? ChartKind.Pie : ChartKind.Rows;
             portfolio.Labels = d.CustomerStatuses.Select(s => s.Label).ToArray();
             portfolio.Values = d.CustomerStatuses.Select(s => (double)s.Count).ToArray();
             portfolio.RightTexts = d.CustomerStatuses.Select(s => s.Count.ToString()).ToArray();
@@ -325,7 +390,7 @@ namespace MomentumCRM.UserControls
             revenue.Target = (double)d.RevenueTarget;
             revenue.TargetLabel = "Target PHP " + Compact(d.RevenueTarget) + " a month";
             revenue.BigText = "PHP " + Compact(d.RevenueTotal);
-            revenue.SubText = "collected in 6 months";
+            revenue.SubText = "collected in " + d.Revenue.Count + (d.Revenue.Count == 1 ? " month" : " months");
         }
 
         private static string Compact(decimal v)

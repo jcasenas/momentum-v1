@@ -1,5 +1,5 @@
-﻿using Microsoft.IdentityModel.Tokens;
-using MomentumCRM.domain.dtos;
+using Microsoft.IdentityModel.Tokens;
+using MomentumCRM.domain.session;
 using MomentumCRM.domain.enums;
 using System.IdentityModel.Tokens.Jwt;
 using System.Security.Claims;

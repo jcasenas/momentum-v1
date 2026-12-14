@@ -1,6 +1,6 @@
-﻿using Microsoft.AspNetCore.Authorization;
+using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
-using MomentumCRM.domain.dtos;
+using MomentumCRM.domain.session;
 using MomentumCRM.domain.entities;
 using MomentumCRM.domain.rules;
 using MomentumCRM.infrastructure.data;
@@ -54,7 +54,7 @@ namespace MomentumCRM.api.Controllers
         public ActionResult<int> Add(SubscriptionPlan request)
         {
             var errors = Check(request, 0);
-            if (errors.Count > 0) return BadRequest(new ErrorResponse { Errors = errors });
+            if (errors.Count > 0) return BadRequest(new { Errors = errors });
 
             var plan = new SubscriptionPlan
             {
@@ -78,10 +78,10 @@ namespace MomentumCRM.api.Controllers
             if (plan == null) return NotFound();
 
             if (plan.IsArchived)
-                return BadRequest(new ErrorResponse { Errors = new List<string> { "This plan is archived. Restore it before editing it." } });
+                return BadRequest(new { Errors = new List<string> { "This plan is archived. Restore it before editing it." } });
 
             var errors = Check(request, id);
-            if (errors.Count > 0) return BadRequest(new ErrorResponse { Errors = errors });
+            if (errors.Count > 0) return BadRequest(new { Errors = errors });
 
             plan.Name = request.Name.Trim();
             plan.MonthlyFee = request.MonthlyFee;

@@ -1,8 +1,8 @@
 ﻿using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using MomentumCRM.api.services;
-using MomentumCRM.domain.dtos;
 using MomentumCRM.domain.enums;
+using MomentumCRM.domain.entities;
 
 namespace MomentumCRM.api.Controllers
 {
@@ -21,14 +21,14 @@ namespace MomentumCRM.api.Controllers
 
         // GET api/sync/status
         [HttpGet("status")]
-        public ActionResult<SyncStatusDto> Status()
+        public ActionResult<SyncStatus> Status()
         {
             return _sync.GetStatus();
         }
 
         // POST api/sync/run
         [HttpPost("run")]
-        public async Task<ActionResult<SyncStatusDto>> Run()
+        public async Task<ActionResult<SyncStatus>> Run()
         {
             var session = TokenService.ReadSession(User);
             if (!session.IsSuperAdmin && session.Role != Role.Admin) return Forbid();

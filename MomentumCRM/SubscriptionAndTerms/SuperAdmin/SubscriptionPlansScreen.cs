@@ -112,12 +112,14 @@ namespace MomentumCRM.UserControls
             lblFooter.Text = _pager.Summary("plans");
         }
 
-        // View is not needed here, so: Edit + Archive, or Restore for archived plans.
-        private static void ActionRects(int cellWidth, int cellHeight, bool archived, out Rectangle edit, out Rectangle last)
+        // View + Edit + Archive, or View + Restore for archived plans.
+        private static void ActionRects(int cellWidth, int cellHeight, bool archived, out Rectangle view, out Rectangle edit, out Rectangle last)
         {
             int y = (cellHeight - 30) / 2;
             last = new Rectangle(cellWidth - 16 - 74, y, 74, 30);
             edit = archived ? Rectangle.Empty : new Rectangle(last.X - 8 - 56, y, 56, 30);
+            int left = archived ? last.X : edit.X;
+            view = new Rectangle(left - 8 - 56, y, 56, 30);
         }
 
         private void Grid_CellPainting(object sender, DataGridViewCellPaintingEventArgs e)
@@ -174,9 +176,11 @@ namespace MomentumCRM.UserControls
             }
             else if (column == "actions")
             {
-                Rectangle edit, last;
-                ActionRects(cell.Width, cell.Height, IsArchivedView, out edit, out last);
+                Rectangle view, edit, last;
+                ActionRects(cell.Width, cell.Height, IsArchivedView, out view, out edit, out last);
+                view.Offset(cell.Location);
                 last.Offset(cell.Location);
+                Painter.DrawButton(g, view, "View", ButtonKind.Outline, false, true, F.B(9f));
                 if (IsArchivedView)
                 {
                     Painter.DrawButton(g, last, "Restore", ButtonKind.Outline, false, true, F.B(9f));
@@ -190,17 +194,18 @@ namespace MomentumCRM.UserControls
             }
         }
 
-        private enum ActionKind { None, Edit, Archive, Restore }
+        private enum ActionKind { None, View, Edit, Archive, Restore }
 
         private ActionKind HitTestAction(int col, int row, int x, int y)
         {
             if (col < 0 || row < 0 || row >= _shown.Count || grid.Columns[col].Name != "actions") return ActionKind.None;
 
             var cell = grid.GetCellDisplayRectangle(col, row, false);
-            Rectangle edit, last;
-            ActionRects(cell.Width, cell.Height, IsArchivedView, out edit, out last);
+            Rectangle view, edit, last;
+            ActionRects(cell.Width, cell.Height, IsArchivedView, out view, out edit, out last);
 
             var point = new Point(x, y);
+            if (view.Contains(point)) return ActionKind.View;
             if (edit.Contains(point)) return ActionKind.Edit;
             if (last.Contains(point)) return IsArchivedView ? ActionKind.Restore : ActionKind.Archive;
             return ActionKind.None;
@@ -219,8 +224,37 @@ namespace MomentumCRM.UserControls
             if (action == ActionKind.None) return;
 
             SubscriptionPlan item = _shown[e.RowIndex];
-            if (action == ActionKind.Edit) await OpenDialogAsync(item);
+            if (action == ActionKind.View) ShowDetails(item);
+            else if (action == ActionKind.Edit) await OpenDialogAsync(item);
             else await ArchiveAsync(item, action == ActionKind.Archive);
+        }
+
+        // What the plan gives an agency, in plain words
+        private void ShowDetails(SubscriptionPlan x)
+        {
+            string branching = x.MaxBranches == 0
+                ? "Not included. The agency works as one location, with no branches and no branch filter."
+                : "Included, up to " + x.MaxBranches + (x.MaxBranches == 1 ? " branch" : " branches")
+                  + ". Customers and users belong to a branch. The Admin switches branches from the top bar and each Manager only sees their own branch.";
+            string intelligence = x.HasBusinessIntelligence
+                ? "Included. The Dashboard shows charts (content output, revenue against target, payment lapse, workflow, contracts, customers by status). "
+                  + "Reports can be viewed and exported to PDF. Open Retention offers a promotion to customers at risk, with the data as its reason, and every offer is kept in the customer actions history."
+                : "Not included. The Dashboard keeps its number cards and two lists, with no charts, no Reports and no Open Retention.";
+
+            var fields = new List<KeyValuePair<string, string>>();
+            fields.Add(new KeyValuePair<string, string>("Plan", x.Name));
+            fields.Add(new KeyValuePair<string, string>("Monthly fee", Painter.Money(x.MonthlyFee)));
+            fields.Add(new KeyValuePair<string, string>("Status", x.IsArchived ? "Archived. Agencies already on it keep it, but it can't be given to new agencies." : x.IsActive ? "Active" : "Inactive"));
+            fields.Add(new KeyValuePair<string, string>("Agencies on this plan", x.AgenciesUsing.ToString()));
+            fields.Add(new KeyValuePair<string, string>("Users", "Up to " + x.MaxUsers + " active users (Admin, Manager and Staff together)."));
+            fields.Add(new KeyValuePair<string, string>("Business Intelligence", intelligence));
+            fields.Add(new KeyValuePair<string, string>("Branching", branching));
+            fields.Add(new KeyValuePair<string, string>("In every plan",
+                "Customers, retainers and contracts, payments with the payment policy, content requests, production, feedback and inquiries, promotions and the agency's own settings."));
+
+            using (var dialog = new ViewDialog(x.Name + " plan", fields))
+                dialog.ShowDialog(FindForm());
+            grid.ClearSelection();
         }
 
         private async Task OpenDialogAsync(SubscriptionPlan existing)

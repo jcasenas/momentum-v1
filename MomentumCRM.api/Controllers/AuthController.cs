@@ -1,11 +1,12 @@
-﻿using Microsoft.AspNetCore.Authorization;
+using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.Data.SqlClient;
 using Microsoft.EntityFrameworkCore;
 using MomentumCRM.api.services;
-using MomentumCRM.domain.dtos;
+using MomentumCRM.domain.entities;
 using MomentumCRM.domain.enums;
+using MomentumCRM.domain.session;
 using MomentumCRM.infrastructure.data;
 
 namespace MomentumCRM.api.Controllers
@@ -13,6 +14,7 @@ namespace MomentumCRM.api.Controllers
     // Login with username and password only:
     // Master (Identity) checks the password -> UserCompanies says which company -> CompanyDatabases says which database
     // -> that tenant database holds the employee profile (role, branch).
+    // A good login answers with the UserSession (and its token). A bad one answers 400 with the reason.
     [ApiController]
     [Route("api/auth")]
     public class AuthController : ControllerBase
@@ -33,18 +35,19 @@ namespace MomentumCRM.api.Controllers
             _tokens = tokens;
         }
 
-        // POST api/auth/login
+        // POST api/auth/login   body: { "username": "...", "password": "..." }
         [HttpPost("login")]
         [AllowAnonymous]
-        public async Task<ActionResult<LoginResponse>> Login(LoginRequest request)
+        public async Task<ActionResult<UserSession>> Login(Employee request)
         {
-            var result = await LoginAsync(request.Username, request.Password);
-            if (result.Success && result.Session != null)
-                result.Token = _tokens.Create(result.Session);
+            var result = await LoginAsync(request.Username ?? "", request.Password ?? "");
+            if (result.Value == null) return result;     // a failure
+
+            result.Value.Token = _tokens.Create(result.Value);
             return result;
         }
 
-        private async Task<LoginResponse> LoginAsync(string username, string password)
+        private async Task<ActionResult<UserSession>> LoginAsync(string username, string password)
         {
             if (string.IsNullOrWhiteSpace(username) || string.IsNullOrEmpty(password))
                 return Fail("Enter your username and password.");
@@ -95,27 +98,23 @@ namespace MomentumCRM.api.Controllers
 
                 bool needsTerms = await NeedsTermsAsync(user.Id);
 
-                return new LoginResponse
+                return new UserSession
                 {
-                    Success = true,
-                    NeedsTerms = needsTerms,
-                    Session = new UserSession
-                    {
-                        EmployeeId = employee.EmployeeId,
-                        IdentityUserId = user.Id,
-                        FullName = employee.FullName,
-                        Username = user.UserName ?? username,
-                        Role = employee.Role,
-                        StaffType = employee.StaffType,
-                        BranchId = employee.BranchId,
-                        CompanyId = link.Company.CompanyId,
-                        CompanyCode = link.Company.CompanyCode,
-                        CompanyName = link.Company.CompanyName,
-                        CountryCode = link.Company.Country,
-                        ServerName = database.ServerName,
-                        DatabaseName = database.DatabaseName,
-                        BranchingEnabled = branching
-                    }
+                    EmployeeId = employee.EmployeeId,
+                    IdentityUserId = user.Id,
+                    FullName = employee.FullName,
+                    Username = user.UserName ?? username,
+                    Role = employee.Role,
+                    StaffType = employee.StaffType,
+                    BranchId = employee.BranchId,
+                    CompanyId = link.Company.CompanyId,
+                    CompanyCode = link.Company.CompanyCode,
+                    CompanyName = link.Company.CompanyName,
+                    CountryCode = link.Company.Country,
+                    ServerName = database.ServerName,
+                    DatabaseName = database.DatabaseName,
+                    BranchingEnabled = branching,
+                    NeedsTerms = needsTerms
                 };
             }
             catch (SqlException)
@@ -124,22 +123,18 @@ namespace MomentumCRM.api.Controllers
             }
         }
 
-        private async Task<LoginResponse> SuperAdminLoginAsync(IdentityUser user)
+        private async Task<ActionResult<UserSession>> SuperAdminLoginAsync(IdentityUser user)
         {
-            return new LoginResponse
+            return new UserSession
             {
-                Success = true,
-                NeedsTerms = await NeedsTermsAsync(user.Id),
-                Session = new UserSession
-                {
-                    EmployeeId = 0,
-                    IdentityUserId = user.Id,
-                    FullName = "System Super Admin",
-                    Username = user.UserName ?? SuperAdminUsername,
-                    Role = Role.SuperAdmin,
-                    CompanyId = 0,
-                    CompanyName = "Momentum Platform"
-                }
+                EmployeeId = 0,
+                IdentityUserId = user.Id,
+                FullName = "System Super Admin",
+                Username = user.UserName ?? SuperAdminUsername,
+                Role = Role.SuperAdmin,
+                CompanyId = 0,
+                CompanyName = "Momentum Platform",
+                NeedsTerms = await NeedsTermsAsync(user.Id)
             };
         }
 
@@ -155,9 +150,9 @@ namespace MomentumCRM.api.Controllers
                 && !await _master.TermsAcceptances.AnyAsync(a => a.IdentityUserId == identityUserId && a.TermsVersionId == latest.TermsVersionId);
         }
 
-        private static LoginResponse Fail(string message)
+        private static ActionResult Fail(string message)
         {
-            return new LoginResponse { Success = false, Message = message };
+            return new BadRequestObjectResult(new { Errors = new List<string> { message } });
         }
     }
 }

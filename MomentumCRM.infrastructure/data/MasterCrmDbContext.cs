@@ -24,6 +24,8 @@ namespace MomentumCRM.infrastructure.data
 
         public DbSet<CompanySubscription> CompanySubscriptions => Set<CompanySubscription>();
 
+        public DbSet<SubscriptionRequest> SubscriptionRequests => Set<SubscriptionRequest>();
+
         public DbSet<TermsVersion> TermsVersions => Set<TermsVersion>();
 
         public DbSet<TermsAcceptance> TermsAcceptances => Set<TermsAcceptance>();
@@ -86,6 +88,13 @@ namespace MomentumCRM.infrastructure.data
             builder.Entity<CompanyDatabase>(entity =>
             {
                 entity.HasKey(x => x.CompanyDatabaseId);
+
+                entity.Ignore(x => x.AgencyCode);
+                entity.Ignore(x => x.AgencyName);
+                entity.Ignore(x => x.Source);
+                entity.Ignore(x => x.ConnectionString);
+                entity.Ignore(x => x.IsConnected);
+                entity.Ignore(x => x.Message);
 
                 entity.Property(x => x.ServerName)
                     .HasMaxLength(200)
@@ -188,6 +197,52 @@ namespace MomentumCRM.infrastructure.data
                     "CK_CompanySubscriptions_Dates", "[EndDate] > [StartDate]"));
             });
 
+            builder.Entity<SubscriptionRequest>(entity =>
+            {
+                entity.HasKey(x => x.SubscriptionRequestId);
+
+                entity.Ignore(x => x.AgencyName);
+                entity.Ignore(x => x.AgencyCode);
+                entity.Ignore(x => x.CurrentPlanName);
+                entity.Ignore(x => x.RequestedPlanName);
+                entity.Ignore(x => x.PeriodEnd);
+
+                entity.Property(x => x.Type)
+                    .HasConversion<string>()
+                    .HasMaxLength(20);
+
+                entity.Property(x => x.Status)
+                    .HasConversion<string>()
+                    .HasMaxLength(20);
+
+                entity.Property(x => x.Reason).HasMaxLength(500);
+                entity.Property(x => x.DecisionNote).HasMaxLength(500);
+                entity.Property(x => x.DecidedBy).HasMaxLength(100);
+                entity.Property(x => x.RequestedBy).HasMaxLength(100).IsRequired();
+
+                entity.HasIndex(x => new { x.CompanyId, x.Status });
+
+                entity.HasOne(x => x.Company)
+                    .WithMany()
+                    .HasForeignKey(x => x.CompanyId)
+                    .OnDelete(DeleteBehavior.Restrict);
+
+                entity.HasOne(x => x.Subscription)
+                    .WithMany()
+                    .HasForeignKey(x => x.CompanySubscriptionId)
+                    .OnDelete(DeleteBehavior.Restrict);
+
+                entity.HasOne(x => x.CurrentPlan)
+                    .WithMany()
+                    .HasForeignKey(x => x.CurrentPlanId)
+                    .OnDelete(DeleteBehavior.Restrict);
+
+                entity.HasOne(x => x.RequestedPlan)
+                    .WithMany()
+                    .HasForeignKey(x => x.RequestedPlanId)
+                    .OnDelete(DeleteBehavior.Restrict);
+            });
+
             builder.Entity<TermsVersion>(entity =>
             {
                 entity.HasKey(x => x.TermsVersionId);
@@ -239,7 +294,7 @@ namespace MomentumCRM.infrastructure.data
             foreach (var type in new[]
             {
                 typeof(Company), typeof(CompanyDatabase), typeof(UserCompany), typeof(SubscriptionPlan),
-                typeof(CompanySubscription), typeof(TermsVersion), typeof(TermsAcceptance), typeof(IdentityUser)
+                typeof(CompanySubscription), typeof(SubscriptionRequest), typeof(TermsVersion), typeof(TermsAcceptance), typeof(IdentityUser)
             })
             {
                 builder.Entity(type).Property<Guid>("SyncId").HasDefaultValueSql("NEWID()");

@@ -1,7 +1,7 @@
-﻿using Microsoft.AspNetCore.Authorization;
+using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using MomentumCRM.api.services;
-using MomentumCRM.domain.dtos;
+using MomentumCRM.domain.session;
 using MomentumCRM.domain.entities;
 using MomentumCRM.domain.enums;
 using MomentumCRM.domain.rules;
@@ -86,7 +86,7 @@ namespace MomentumCRM.api.Controllers
             var repo = new CustomerRepository(ctx);
 
             var errors = Check(session, repo, request);
-            if (errors.Count > 0) return BadRequest(new ErrorResponse { Errors = errors });
+            if (errors.Count > 0) return BadRequest(new { Errors = errors });
 
             var c = new Customer
             {
@@ -117,7 +117,7 @@ namespace MomentumCRM.api.Controllers
             if (c == null || !InScope(session, c)) return NotFound();
 
             var errors = Check(session, repo, request);
-            if (errors.Count > 0) return BadRequest(new ErrorResponse { Errors = errors });
+            if (errors.Count > 0) return BadRequest(new { Errors = errors });
 
             c.Name = request.Name.Trim();
             c.Email = Clean(request.Email);

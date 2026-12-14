@@ -15,9 +15,9 @@ namespace MomentumCRM.Services
             _api = api;
         }
 
-        public Task<ApiResponse<List<Employee>>> ListAsync()
+        public Task<ApiResponse<List<Employee>>> ListAsync(bool includeArchived = false)
         {
-            return _api.GetAsync<List<Employee>>("api/users");
+            return _api.GetAsync<List<Employee>>("api/users" + (includeArchived ? "?includeArchived=true" : ""));
         }
 
         public Task<ApiResponse<int>> AddAsync(Employee x)
@@ -32,12 +32,13 @@ namespace MomentumCRM.Services
 
         public Task<ApiResponse<object>> SetPasswordAsync(int id, string newPassword)
         {
-            return _api.PutAsync("api/users/" + id + "/password", new { NewPassword = newPassword });
+            return _api.PutAsync("api/users/" + id + "/password", new Employee { Password = newPassword });
         }
 
-        public Task<ApiResponse<object>> DeleteAsync(int id)
+        // Archive (soft delete) or restore a user
+        public Task<ApiResponse<object>> ArchiveAsync(int id, bool archived)
         {
-            return _api.DeleteAsync("api/users/" + id);
+            return _api.PutAsync("api/users/" + id + "/archive?archived=" + (archived ? "true" : "false"), new object());
         }
     }
 }

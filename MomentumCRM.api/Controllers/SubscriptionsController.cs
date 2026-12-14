@@ -1,7 +1,8 @@
-﻿using Microsoft.AspNetCore.Authorization;
+using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
-using MomentumCRM.domain.dtos;
+using MomentumCRM.api.services;
+using MomentumCRM.domain.session;
 using MomentumCRM.domain.entities;
 using MomentumCRM.domain.enums;
 using MomentumCRM.infrastructure.data;
@@ -75,6 +76,7 @@ namespace MomentumCRM.api.Controllers
             DateTime from = sub.EndDate.Date > DateTime.Today ? sub.EndDate.Date : DateTime.Today;
             sub.EndDate = from.AddYears(1);
             sub.Status = SubscriptionStatus.Active;
+            await ApplyApprovedRequestsAsync(sub);
             await _master.SaveChangesAsync();
             return NoContent();
         }
@@ -111,7 +113,7 @@ namespace MomentumCRM.api.Controllers
             {
                 errors.Add("Could not check what the agency uses. Test its connection in Settings first.");
             }
-            if (errors.Count > 0) return BadRequest(new ErrorResponse { Errors = errors });
+            if (errors.Count > 0) return BadRequest(new { Errors = errors });
 
             sub.SubscriptionPlanId = plan.SubscriptionPlanId;
             await _master.SaveChangesAsync();
@@ -128,6 +130,40 @@ namespace MomentumCRM.api.Controllers
             sub.Status = SubscriptionStatus.Cancelled;
             await _master.SaveChangesAsync();
             return NoContent();
+        }
+
+        // A renewal starts the next period, so what was approved for "the end of the period" happens now:
+        // an approved downgrade is applied (if the agency still fits the smaller plan), an approved cancellation is dropped.
+        private async Task ApplyApprovedRequestsAsync(CompanySubscription sub)
+        {
+            var open = await _master.SubscriptionRequests.Include(r => r.RequestedPlan)
+                .Where(r => r.CompanyId == sub.CompanyId && r.Status == SubscriptionRequestStatus.Approved && r.AppliedAt == null)
+                .ToListAsync();
+
+            foreach (var r in open)
+            {
+                if (r.Type == SubscriptionRequestType.Downgrade && r.RequestedPlan != null && sub.Company != null
+                    && r.RequestedPlan.IsActive && !r.RequestedPlan.IsArchived)
+                {
+                    var errors = await PlanFit.ProblemsAsync(_master, _tenants, sub.Company, r.RequestedPlan);
+                    if (errors.Count == 0)
+                    {
+                        sub.SubscriptionPlanId = r.RequestedPlan.SubscriptionPlanId;
+                        r.AppliedAt = DateTime.UtcNow;
+                    }
+                    else
+                    {
+                        r.Status = SubscriptionRequestStatus.Declined;
+                        r.DecisionNote = "Not applied at renewal. " + string.Join(" ", errors);
+                    }
+                    continue;
+                }
+
+                r.Status = SubscriptionRequestStatus.Withdrawn;
+                r.DecisionNote = r.Type == SubscriptionRequestType.Cancellation
+                    ? "Renewed by the system administrator, so the cancellation did not go ahead."
+                    : "Not applied at renewal.";
+            }
         }
 
         // Only an agency's current (latest) period can be changed
@@ -150,7 +186,7 @@ namespace MomentumCRM.api.Controllers
 
         private IActionResult Problems(string message)
         {
-            return BadRequest(new ErrorResponse { Errors = new List<string> { message } });
+            return BadRequest(new { Errors = new List<string> { message } });
         }
     }
 }

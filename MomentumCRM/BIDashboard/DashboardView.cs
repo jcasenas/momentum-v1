@@ -9,7 +9,9 @@ namespace MomentumCRM.Models
     public class DashboardView
     {
         public int ActiveCustomers { get; set; }
-        public int NewCustomersThisQuarter { get; set; }
+        public int NewCustomers { get; set; }                                  // added within the chosen range
+        public DateTime RangeFrom { get; set; }                                // the range the page was built for
+        public DateTime RangeTo { get; set; }
         public int PendingApprovals { get; set; }
         public int PendingDueSoon { get; set; }
         public int OpenInteractions { get; set; }

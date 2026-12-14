@@ -1,7 +1,7 @@
-﻿using Microsoft.AspNetCore.Authorization;
+using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using MomentumCRM.api.services;
-using MomentumCRM.domain.dtos;
+using MomentumCRM.domain.session;
 using MomentumCRM.domain.entities;
 using MomentumCRM.domain.enums;
 using MomentumCRM.domain.rules;
@@ -73,7 +73,7 @@ namespace MomentumCRM.api.Controllers
             var repo = new ContentRequestRepository(ctx);
 
             var errors = Check(session, repo, request);
-            if (errors.Count > 0) return BadRequest(new ErrorResponse { Errors = errors });
+            if (errors.Count > 0) return BadRequest(new { Errors = errors });
 
             return repo.Add(new ContentRequest
             {
@@ -105,7 +105,7 @@ namespace MomentumCRM.api.Controllers
                 errors.Add("Only a pending or rejected request can be changed.");
             else
                 errors.AddRange(Check(session, repo, request));
-            if (errors.Count > 0) return BadRequest(new ErrorResponse { Errors = errors });
+            if (errors.Count > 0) return BadRequest(new { Errors = errors });
 
             r.CustomerId = request.CustomerId;
             r.Brief = request.Brief.Trim();
@@ -139,7 +139,7 @@ namespace MomentumCRM.api.Controllers
                 errors.Add("Only the person who requested it, or an Admin, can cancel it.");
             else if (r.Status != ContentRequestStatus.Pending)
                 errors.Add("Only a pending request can be cancelled.");
-            if (errors.Count > 0) return BadRequest(new ErrorResponse { Errors = errors });
+            if (errors.Count > 0) return BadRequest(new { Errors = errors });
 
             r.Status = ContentRequestStatus.Cancelled;
             r.UpdatedAt = DateTime.UtcNow;
@@ -168,7 +168,7 @@ namespace MomentumCRM.api.Controllers
                 errors.Add("This request has already been reviewed or was cancelled.");
             if (errors.Count == 0 && approve && r.Customer?.Status != CustomerStatus.Active)
                 errors.Add("Work for this customer is paused or ended, so the request can't be approved right now.");
-            if (errors.Count > 0) return BadRequest(new ErrorResponse { Errors = errors });
+            if (errors.Count > 0) return BadRequest(new { Errors = errors });
 
             r.Status = approve ? ContentRequestStatus.Approved : ContentRequestStatus.Rejected;
             r.ReviewedById = session.EmployeeId;

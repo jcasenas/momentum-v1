@@ -8,7 +8,7 @@ namespace MomentumCRM.api.filters
     public class TenantScopeFilter : IActionFilter
     {
         private static readonly HashSet<string> PlatformControllers =
-            new HashSet<string>(StringComparer.OrdinalIgnoreCase) { "Auth", "Terms", "Subscription", "Agencies", "Plans", "Subscriptions", "Account", "Sync" };
+            new HashSet<string>(StringComparer.OrdinalIgnoreCase) { "Auth", "Terms", "Subscription", "Agencies", "Plans", "Subscriptions", "SubscriptionRequests", "Account", "Sync" };
 
         public void OnActionExecuting(ActionExecutingContext context)
         {

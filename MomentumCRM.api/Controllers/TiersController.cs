@@ -1,7 +1,7 @@
-﻿using Microsoft.AspNetCore.Authorization;
+using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using MomentumCRM.api.services;
-using MomentumCRM.domain.dtos;
+using MomentumCRM.domain.session;
 using MomentumCRM.domain.entities;
 using MomentumCRM.domain.enums;
 using MomentumCRM.domain.rules;
@@ -45,7 +45,7 @@ namespace MomentumCRM.api.Controllers
             var repo = new AgreementRepository(ctx);
 
             var errors = Problems(repo, x, 0);
-            if (errors.Count > 0) return BadRequest(new ErrorResponse { Errors = errors });
+            if (errors.Count > 0) return BadRequest(new { Errors = errors });
 
             return repo.AddTier(new RetainerTier
             {
@@ -70,7 +70,7 @@ namespace MomentumCRM.api.Controllers
             if (tier == null) return NotFound();
 
             var errors = Problems(repo, x, id);
-            if (errors.Count > 0) return BadRequest(new ErrorResponse { Errors = errors });
+            if (errors.Count > 0) return BadRequest(new { Errors = errors });
 
             tier.Name = x.Name.Trim();
             tier.MonthlyFee = x.MonthlyFee;

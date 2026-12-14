@@ -18,7 +18,7 @@ namespace MomentumCRM.UserControls
     public partial class UsersScreen : ScreenBase, ISearchable
     {
         private static readonly string[] RoleFilter = { "All roles", "Admin", "Manager", "Staff" };
-        private static readonly string[] StatusFilter = { "All statuses", "Active", "Inactive" };
+        private static readonly string[] StatusFilter = { "All statuses", "Active", "Inactive", "Archived" };
 
         private UserClient _client;
         private PagerBar _pager;
@@ -61,7 +61,7 @@ namespace MomentumCRM.UserControls
 
         private async Task LoadAsync()
         {
-            var result = await _client.ListAsync();
+            var result = await _client.ListAsync(true);
             if (!IsAlive) return;
             if (!result.Success) ShowError(result.Error, "Users");
 
@@ -82,15 +82,17 @@ namespace MomentumCRM.UserControls
                     || x.Username.IndexOf(term, StringComparison.OrdinalIgnoreCase) >= 0
                     || (x.Email ?? "").IndexOf(term, StringComparison.OrdinalIgnoreCase) >= 0)
                 .Where(x => role == null || x.Role.ToString() == role)
-                .Where(x => status == null || (x.IsActive ? "Active" : "Inactive") == status)
+                .Where(x => status == "Archived" ? x.IsArchived
+                          : (!x.IsArchived && (status == null || (x.IsActive ? "Active" : "Inactive") == status)))
                 .ToList();
+            int total = _all.Count(x => status == "Archived" ? x.IsArchived : !x.IsArchived);
             _shown = _pager.Slice(filtered);
 
             grid.Rows.Clear();
             if (_shown.Count > 0) grid.Rows.Add(_shown.Count);
             grid.ClearSelection();
 
-            lblCardCount.Text = filtered.Count + " of " + _all.Count + " users";
+            lblCardCount.Text = filtered.Count + " of " + total + " users";
             lblFooter.Text = _pager.Summary("users");
         }
 
@@ -136,7 +138,7 @@ namespace MomentumCRM.UserControls
                 Painter.DrawAvatar(g, new Rectangle(cell.X + 16, cell.Y + (cell.Height - 34) / 2, 34, 34), item.FullName);
                 var top = new Rectangle(cell.X + 60, cell.Y + 10, cell.Width - 66, 20);
                 var bottom = new Rectangle(cell.X + 60, cell.Y + 30, cell.Width - 66, 18);
-                Painter.DrawText(g, item.FullName, F.M(10.5f), item.IsActive ? Theme.InkBlue : Theme.StormBlue, top, StringAlignment.Near, StringAlignment.Center);
+                Painter.DrawText(g, item.FullName, F.M(10.5f), item.IsActive && !item.IsArchived ? Theme.InkBlue : Theme.StormBlue, top, StringAlignment.Near, StringAlignment.Center);
                 Painter.DrawText(g, item.Username, F.R(8.5f), Theme.StormBlue, bottom, StringAlignment.Near, StringAlignment.Center);
             }
             else if (column == "email" || column == "mobile")
@@ -165,9 +167,10 @@ namespace MomentumCRM.UserControls
             }
             else if (column == "status")
             {
-                string label = item.IsActive ? "Active" : "Inactive";
+                string label = item.IsArchived ? "Archived" : item.IsActive ? "Active" : "Inactive";
                 Color back, fore;
-                Painter.SimpleStatusColors(label, out back, out fore);
+                if (item.IsArchived) { back = Theme.Frost; fore = Theme.StormBlue; }
+                else Painter.SimpleStatusColors(label, out back, out fore);
                 Painter.DrawBadge(g, cell, label, back, fore);
             }
             else if (column == "actions")
@@ -177,15 +180,23 @@ namespace MomentumCRM.UserControls
                 edit.Offset(cell.Location);
                 password.Offset(cell.Location);
                 delete.Offset(cell.Location);
-                Painter.DrawButton(g, edit, "Edit", ButtonKind.Outline, false, true, F.B(9f));
-                Painter.DrawButton(g, password, "Password", ButtonKind.Outline, false, true, F.B(9f));
-                Painter.DrawButton(g, delete, "Delete", ButtonKind.Danger, false, true, F.B(9f));
+                if (item.IsArchived)
+                {
+                    // an archived user can only be restored
+                    Painter.DrawButton(g, delete, "Restore", ButtonKind.Outline, false, true, F.B(9f));
+                }
+                else
+                {
+                    Painter.DrawButton(g, edit, "Edit", ButtonKind.Outline, false, true, F.B(9f));
+                    Painter.DrawButton(g, password, "Password", ButtonKind.Outline, false, true, F.B(9f));
+                    Painter.DrawButton(g, delete, "Archive", ButtonKind.Danger, false, true, F.B(9f));
+                }
             }
         }
 
         private bool IsOverEdit(int col, int row, int x, int y)
         {
-            if (col < 0 || row < 0 || row >= _shown.Count || grid.Columns[col].Name != "actions") return false;
+            if (col < 0 || row < 0 || row >= _shown.Count || grid.Columns[col].Name != "actions" || _shown[row].IsArchived) return false;
             var cell = grid.GetCellDisplayRectangle(col, row, false);
             Rectangle edit, password, delete;
             ActionRects(cell.Width, cell.Height, out edit, out password, out delete);
@@ -194,14 +205,14 @@ namespace MomentumCRM.UserControls
 
         private bool IsOverPassword(int col, int row, int x, int y)
         {
-            if (col < 0 || row < 0 || row >= _shown.Count || grid.Columns[col].Name != "actions") return false;
+            if (col < 0 || row < 0 || row >= _shown.Count || grid.Columns[col].Name != "actions" || _shown[row].IsArchived) return false;
             var cell = grid.GetCellDisplayRectangle(col, row, false);
             Rectangle edit, password, delete;
             ActionRects(cell.Width, cell.Height, out edit, out password, out delete);
             return password.Contains(new Point(x, y));
         }
 
-        private bool IsOverDelete(int col, int row, int x, int y)
+        private bool IsOverArchive(int col, int row, int x, int y)
         {
             if (col < 0 || row < 0 || row >= _shown.Count || grid.Columns[col].Name != "actions") return false;
             var cell = grid.GetCellDisplayRectangle(col, row, false);
@@ -214,7 +225,7 @@ namespace MomentumCRM.UserControls
         {
             bool overEdit = IsOverEdit(e.ColumnIndex, e.RowIndex, e.X, e.Y);
             bool overPassword = IsOverPassword(e.ColumnIndex, e.RowIndex, e.X, e.Y);
-            bool overDelete = IsOverDelete(e.ColumnIndex, e.RowIndex, e.X, e.Y);
+            bool overDelete = IsOverArchive(e.ColumnIndex, e.RowIndex, e.X, e.Y);
             grid.Cursor = (overEdit || overPassword || overDelete) ? Cursors.Hand : Cursors.Default;
         }
 
@@ -229,8 +240,8 @@ namespace MomentumCRM.UserControls
                 await OpenDialogAsync(item);
             else if (IsOverPassword(e.ColumnIndex, e.RowIndex, e.X, e.Y))
                 await ResetPasswordAsync(item);
-            else if (IsOverDelete(e.ColumnIndex, e.RowIndex, e.X, e.Y))
-                await DeleteAsync(item);
+            else if (IsOverArchive(e.ColumnIndex, e.RowIndex, e.X, e.Y))
+                await ArchiveAsync(item);
         }
 
         private async Task OpenDialogAsync(Employee existing)
@@ -251,17 +262,21 @@ namespace MomentumCRM.UserControls
             }
         }
 
-        private async Task DeleteAsync(Employee item)
+        // Archive is the soft delete: the user can no longer sign in, but their history stays and they can be restored
+        private async Task ArchiveAsync(Employee item)
         {
-            string question = "Delete \"" + item.FullName + "\" and their login? This cannot be undone.";
-            if (MessageBox.Show(question, "Delete user", MessageBoxButtons.YesNo) != DialogResult.Yes)
+            bool archiving = !item.IsArchived;
+            string question = archiving
+                ? "Archive \"" + item.FullName + "\"?\n\nThey can no longer sign in. Their customers, interactions and other history stay on record. You can restore them later."
+                : "Restore \"" + item.FullName + "\"?\n\nThey stay Inactive until you set them Active in Edit.";
+            if (MessageBox.Show(question, archiving ? "Archive user" : "Restore user", MessageBoxButtons.YesNo) != DialogResult.Yes)
                 return;
 
-            var result = await _client.DeleteAsync(item.EmployeeId);
+            var result = await _client.ArchiveAsync(item.EmployeeId, archiving);
             if (!IsAlive) return;
             if (!result.Success)
             {
-                ShowError(result.Error, "Delete user");
+                ShowError(result.Error, archiving ? "Archive user" : "Restore user");
                 return;
             }
 

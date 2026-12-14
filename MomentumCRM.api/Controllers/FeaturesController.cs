@@ -1,7 +1,7 @@
 ﻿using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using MomentumCRM.api.services;
-using MomentumCRM.domain.dtos;
+using MomentumCRM.domain.entities;
 using MomentumCRM.infrastructure.data;
 
 namespace MomentumCRM.api.Controllers
@@ -19,9 +19,9 @@ namespace MomentumCRM.api.Controllers
             _master = master;
         }
 
-        // GET api/features
+        // GET api/features   (the agency's current plan)
         [HttpGet]
-        public ActionResult<FeaturesDto> Get()
+        public ActionResult<SubscriptionPlan> Get()
         {
             var session = TokenService.ReadSession(User);
             return PlanFeatures.For(_master, session.CompanyId);

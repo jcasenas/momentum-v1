@@ -1,8 +1,8 @@
-﻿using Microsoft.AspNetCore.Authorization;
+using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
 using MomentumCRM.api.services;
-using MomentumCRM.domain.dtos;
+using MomentumCRM.domain.session;
 using MomentumCRM.domain.entities;
 using MomentumCRM.domain.enums;
 using MomentumCRM.infrastructure.data;
@@ -32,14 +32,14 @@ namespace MomentumCRM.api.Controllers
         {
             if (session.Role != Role.Admin && session.Role != Role.Manager) return Forbid();
             if (!PlanFeatures.For(_master, session.CompanyId).BusinessIntelligence)
-                return StatusCode(403, new ErrorResponse { Errors = new List<string> { "Business Intelligence isn't included in your plan." } });
+                return StatusCode(403, new { Errors = new List<string> { "Business Intelligence isn't included in your plan." } });
 
             if (dated)
             {
                 if (to.Date < from.Date)
-                    return BadRequest(new ErrorResponse { Errors = new List<string> { "The end date can't be before the start date." } });
+                    return BadRequest(new { Errors = new List<string> { "The end date can't be before the start date." } });
                 if ((to.Date - from.Date).Days > 400)
-                    return BadRequest(new ErrorResponse { Errors = new List<string> { "Choose a period of 400 days or less." } });
+                    return BadRequest(new { Errors = new List<string> { "Choose a period of 400 days or less." } });
             }
             return null;
         }

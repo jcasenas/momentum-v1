@@ -1,5 +1,5 @@
 ﻿using System.Threading.Tasks;
-using MomentumCRM.Models;
+using MomentumCRM.domain.entities;
 
 namespace MomentumCRM.Services
 {
@@ -12,14 +12,14 @@ namespace MomentumCRM.Services
             _api = api;
         }
 
-        public Task<ApiResponse<SyncStatusDto>> StatusAsync()
+        public Task<ApiResponse<SyncStatus>> StatusAsync()
         {
-            return _api.GetAsync<SyncStatusDto>("api/sync/status");
+            return _api.GetAsync<SyncStatus>("api/sync/status");
         }
 
-        public Task<ApiResponse<SyncStatusDto>> RunAsync()
+        public Task<ApiResponse<SyncStatus>> RunAsync()
         {
-            return _api.PostAsync<SyncStatusDto>("api/sync/run", new object());
+            return _api.PostAsync<SyncStatus>("api/sync/run", new object());
         }
     }
 }

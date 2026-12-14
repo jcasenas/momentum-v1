@@ -1,5 +1,5 @@
 ﻿using System.Threading.Tasks;
-using MomentumCRM.Models;
+using MomentumCRM.domain.entities;
 
 namespace MomentumCRM.Services
 {
@@ -12,9 +12,10 @@ namespace MomentumCRM.Services
             _api = api;
         }
 
-        public Task<ApiResponse<FeaturesDto>> GetAsync()
+        // The agency's current plan. Ask it: BusinessIntelligence, Branching.
+        public Task<ApiResponse<SubscriptionPlan>> GetAsync()
         {
-            return _api.GetAsync<FeaturesDto>("api/features");
+            return _api.GetAsync<SubscriptionPlan>("api/features");
         }
     }
 }

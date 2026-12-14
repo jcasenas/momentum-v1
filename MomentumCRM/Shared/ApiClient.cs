@@ -7,6 +7,7 @@ using System.Text;
 using System.Threading.Tasks;
 using MomentumCRM.Models;
 using Newtonsoft.Json;
+using Newtonsoft.Json.Linq;
 
 namespace MomentumCRM.Services
 {
@@ -109,25 +110,31 @@ namespace MomentumCRM.Services
 
             if (status == HttpStatusCode.BadRequest || status == HttpStatusCode.Conflict)
             {
+                // Our controllers answer { "errors": ["message", ...] }.
+                // ASP.NET's own validation answers { "errors": { "Field": ["message"] } }.
                 try
                 {
-                    var error = JsonConvert.DeserializeObject<ErrorResponse>(text);
-                    if (error != null && error.Errors != null && error.Errors.Count > 0)
-                        return string.Join(Environment.NewLine, error.Errors);
-                }
-                catch (JsonException) { }
+                    var root = JObject.Parse(text);
+                    JToken errors = root.GetValue("errors", StringComparison.OrdinalIgnoreCase);
+                    var messages = new List<string>();
 
-                // ASP.NET's own validation answers {"errors": {"Field": ["message"]}}
-                try
-                {
-                    var problem = JsonConvert.DeserializeObject<ProblemResponse>(text);
-                    if (problem != null && problem.Errors != null)
+                    var list = errors as JArray;
+                    var fields = errors as JObject;
+                    if (list != null)
                     {
-                        var messages = new List<string>();
-                        foreach (var field in problem.Errors)
-                            if (field.Value != null) messages.AddRange(field.Value);
-                        if (messages.Count > 0) return string.Join(Environment.NewLine, messages);
+                        foreach (JToken message in list) messages.Add((string)message);
                     }
+                    else if (fields != null)
+                    {
+                        foreach (JProperty field in fields.Properties())
+                        {
+                            var fieldMessages = field.Value as JArray;
+                            if (fieldMessages == null) continue;
+                            foreach (JToken message in fieldMessages) messages.Add((string)message);
+                        }
+                    }
+
+                    if (messages.Count > 0) return string.Join(Environment.NewLine, messages);
                 }
                 catch (JsonException) { }
 
@@ -136,14 +143,5 @@ namespace MomentumCRM.Services
 
             return "Server error (" + (int)status + ").";
         }
-    }
-}
-
-namespace MomentumCRM.Services
-{
-    // The shape of ASP.NET's built-in validation error
-    internal class ProblemResponse
-    {
-        public Dictionary<string, string[]> Errors { get; set; }
     }
 }

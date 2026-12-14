@@ -9,11 +9,13 @@ namespace MomentumCRM.UIComponents
 {
     public enum ChartKind
     {
-        Line,    // area chart over time (content output)
+        Line,    // dotted line chart over time: a dot and the value on every point (content output)
         Donut,   // share of a total (platforms)
         HBar,    // horizontal bars, one per step (workflow bottlenecks)
         Bars,    // vertical bars with a target line (revenue vs target)
-        Rows     // a short list, optionally with a bar under each row
+        Rows,    // a short list, optionally with a bar under each row
+        Countdown, // days left until a date: one bar per item, colored by urgency (expiring contracts)
+        Pie      // a pie with a legend of counts and percentages (customers by status)
     }
 
     // A white card with a small heading and one chart, drawn with GDI+. Set the fields, then call Invalidate().
@@ -58,7 +60,7 @@ namespace MomentumCRM.UIComponents
 
         private bool HasData()
         {
-            if (Kind == ChartKind.Rows) return Labels.Length > 0;
+            if (Kind == ChartKind.Rows || Kind == ChartKind.Countdown) return Labels.Length > 0;
             return Values.Length > 0 && Values.Any(v => v > 0);
         }
 
@@ -119,6 +121,8 @@ namespace MomentumCRM.UIComponents
                 case ChartKind.Donut: DrawDonut(g, area); break;
                 case ChartKind.HBar: DrawHBar(g, area); break;
                 case ChartKind.Bars: DrawBars(g, area); break;
+                case ChartKind.Countdown: DrawCountdown(g, area); break;
+                case ChartKind.Pie: DrawPie(g, area); break;
                 default: DrawRows(g, area); break;
             }
         }
@@ -162,10 +166,11 @@ namespace MomentumCRM.UIComponents
             }
         }
 
+        // Straight lines with a dot on every point and its value above it, so each number can be read, not estimated
         private void DrawLine(Graphics g, Rectangle area)
         {
             int n = Values.Length;
-            double max = NiceMax(Values.Max());
+            double max = NiceMax(Values.Max() * 1.15);   // a little room above the highest point for its number
             Rectangle plot = DrawAxes(g, area, max);
 
             var points = new PointF[n];
@@ -175,25 +180,19 @@ namespace MomentumCRM.UIComponents
                 points[i] = new PointF(x, plot.Bottom - (float)(Values[i] / max * plot.Height));
             }
 
-            GraphicsState state = g.Save();
-            g.SetClip(plot);
             if (n >= 2)
-            {
-                using (var fill = new GraphicsPath())
-                {
-                    fill.AddCurve(points, 0.35f);
-                    fill.AddLine(points[n - 1].X, plot.Bottom, points[0].X, plot.Bottom);
-                    fill.CloseFigure();
-                    using (var brush = new LinearGradientBrush(plot, Color.FromArgb(70, Theme.Base), Color.FromArgb(4, Theme.Base), 90f))
-                        g.FillPath(brush, fill);
-                }
-                using (var pen = new Pen(Theme.Base, 2.5f)) g.DrawCurve(pen, points, 0.35f);
-            }
-            g.Restore(state);
+                using (var pen = new Pen(Theme.Base, 2f) { LineJoin = LineJoin.Round }) g.DrawLines(pen, points);
 
-            PointF last = points[n - 1];
-            using (var brush = new SolidBrush(Color.White)) g.FillEllipse(brush, last.X - 5, last.Y - 5, 10, 10);
-            using (var pen = new Pen(Theme.Base, 2.5f)) g.DrawEllipse(pen, last.X - 5, last.Y - 5, 10, 10);
+            for (int i = 0; i < n; i++)
+            {
+                PointF p = points[i];
+                using (var brush = new SolidBrush(Color.White)) g.FillEllipse(brush, p.X - 4, p.Y - 4, 8, 8);
+                using (var pen = new Pen(Theme.Base, 2f)) g.DrawEllipse(pen, p.X - 4, p.Y - 4, 8, 8);
+
+                // the value above the dot (a week with none is shown in a softer color)
+                Painter.DrawText(g, Values[i].ToString("0.#"), F.M(7.5f), Values[i] > 0 ? Theme.InkBlue : Theme.StormBlue,
+                                 new Rectangle((int)p.X - 16, (int)p.Y - 23, 32, 16), StringAlignment.Center, StringAlignment.Center);
+            }
 
             DrawLabels(g, plot, n, i => points[i].X);
         }
@@ -226,6 +225,40 @@ namespace MomentumCRM.UIComponents
                 Painter.DrawText(g, Labels[i], F.R(9f), Theme.InkBlue, new Rectangle(x + 18, y, area.Right - x - 66, 26), StringAlignment.Near, StringAlignment.Center);
                 Painter.DrawText(g, ((int)Values[i]).ToString(), F.M(9f), Theme.StormBlue, new Rectangle(area.Right - 44, y, 44, 26), StringAlignment.Far, StringAlignment.Center);
                 y += 26;
+            }
+        }
+
+        // A pie: one slice per item (Values), with a legend of the label, the count and the share
+        private void DrawPie(Graphics g, Rectangle area)
+        {
+            double total = Values.Sum();
+            int size = Math.Min(area.Width / 2, area.Height) - 4;
+            if (size < 20 || total <= 0) return;
+            var pie = new Rectangle(area.X + 4, area.Y + (area.Height - size) / 2, size, size);
+
+            float start = -90f;
+            for (int i = 0; i < Values.Length; i++)
+            {
+                if (Values[i] <= 0) continue;
+                float sweep = (float)(360.0 * Values[i] / total);
+                using (var brush = new SolidBrush(ColorAt(i))) g.FillPie(brush, pie, start, sweep);
+                if (sweep < 359.9f)
+                    using (var gap = new Pen(Color.White, 2f)) g.DrawPie(gap, pie, start, sweep);   // a thin white line between slices
+                start += sweep;
+            }
+
+            // legend on the right: color, label, count and share
+            int x = pie.Right + 24;
+            int rowH = 30;
+            int y = area.Y + Math.Max((area.Height - Values.Length * rowH) / 2, 0);
+            for (int i = 0; i < Values.Length && x + 80 < area.Right; i++)
+            {
+                using (var brush = new SolidBrush(ColorAt(i))) g.FillEllipse(brush, x, y + 10, 10, 10);
+                Painter.DrawText(g, Labels[i], F.R(9.5f), Theme.InkBlue, new Rectangle(x + 18, y, area.Right - x - 18 - 90, rowH), StringAlignment.Near, StringAlignment.Center);
+                string share = (int)Math.Round(Values[i] / total * 100) + "%";
+                Painter.DrawText(g, ((int)Values[i]).ToString() + "  (" + share + ")", F.M(9f), Theme.StormBlue,
+                                 new Rectangle(area.Right - 90, y, 90, rowH), StringAlignment.Far, StringAlignment.Center);
+                y += rowH;
             }
         }
 
@@ -284,6 +317,47 @@ namespace MomentumCRM.UIComponents
             }
 
             DrawLabels(g, plot, n, i => plot.X + slot * i + slot / 2);
+        }
+
+        // Days left until a date, one bar per item (Values = days left, BarMax = the scale, Colors = urgency, RightTexts = the date).
+        // The first week is shaded so the urgent ones stand out.
+        private void DrawCountdown(Graphics g, Rectangle area)
+        {
+            int n = Labels.Length;
+            double max = BarMax > 0 ? BarMax : Math.Max(Values.Length > 0 ? Values.Max() : 1, 1);
+            int nameW = 120, rightW = 104, axisH = 22;
+            var track = new Rectangle(area.X + nameW, area.Y, area.Width - nameW - rightW, area.Height - axisH);
+            if (track.Width < 40 || track.Height < 20) return;
+
+            int rowH = Math.Max(Math.Min(34, track.Height / Math.Max(n, 1)), 16);
+            int count = Math.Min(n, Math.Max(track.Height / rowH, 1));
+
+            // the urgent zone (the first 7 days) and the scale
+            if (max > 7)
+            {
+                int zone = (int)(track.Width * 7 / max);
+                using (var tint = new SolidBrush(Color.FromArgb(22, 224, 82, 94))) g.FillRectangle(tint, track.X, track.Y, zone, track.Height);
+            }
+            foreach (double tick in new double[] { 0, 7, 14, 21, max })
+            {
+                if (tick > max) continue;
+                int x = track.X + (int)(track.Width * tick / max);
+                using (var pen = new Pen(Theme.Frost)) g.DrawLine(pen, x, track.Y, x, track.Bottom);
+                string text = tick == 0 ? "Today" : tick == max ? max.ToString("0") + " days" : tick.ToString("0");
+                Painter.DrawText(g, text, F.R(7.5f), Theme.StormBlue, new Rectangle(x - 30, track.Bottom + 4, 60, 16), StringAlignment.Center, StringAlignment.Center);
+            }
+
+            for (int i = 0; i < count; i++)
+            {
+                int y = track.Y + i * rowH;
+                double days = i < Values.Length ? Math.Min(Math.Max(Values[i], 0), max) : 0;
+                int width = Math.Max((int)(track.Width * days / max), 6);
+
+                Painter.DrawText(g, Labels[i], F.M(9f), Theme.InkBlue, new Rectangle(area.X, y, nameW - 8, rowH), StringAlignment.Near, StringAlignment.Center);
+                Painter.FillRounded(g, new Rectangle(track.X, y + rowH / 2 - 7, width, 14), 5, ColorAt(i), Color.Empty);
+                string right = i < RightTexts.Length ? RightTexts[i] : "";
+                Painter.DrawText(g, right, F.R(8.5f), Theme.StormBlue, new Rectangle(track.Right + 8, y, rightW - 8, rowH), StringAlignment.Near, StringAlignment.Center);
+            }
         }
 
         private void DrawRows(Graphics g, Rectangle area)

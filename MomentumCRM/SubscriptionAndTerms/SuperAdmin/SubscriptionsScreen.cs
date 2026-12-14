@@ -30,6 +30,7 @@ namespace MomentumCRM.UserControls
 
         private PlatformClient _platform;
         private AgencyClient _agencies;
+        private SubscriptionRequestClient _requests;
         private PagerBar _pager;
         private List<CompanySubscription> _all = new List<CompanySubscription>();
         private List<CompanySubscription> _shown = new List<CompanySubscription>();
@@ -42,8 +43,13 @@ namespace MomentumCRM.UserControls
 
             _platform = new PlatformClient(App.Api);
             _agencies = new AgencyClient(App.Api);
+            _requests = new SubscriptionRequestClient(App.Api);
 
-            btnAdd.Visible = false;   // subscriptions are created with the agency, so there is nothing to add here
+            // Subscriptions are created with the agency, so "+ Add" is not needed. The button opens the agencies' plan requests instead.
+            btnAdd.Text = "Requests";
+            btnAdd.Width = 150;
+            btnAdd.Left -= 30;
+            btnAdd.Click += async (s, e) => await OpenRequestsAsync();
 
             _pager = new PagerBar();
             lblFooter.Controls.Add(_pager);
@@ -200,6 +206,18 @@ namespace MomentumCRM.UserControls
             if (!result.Success) ShowError(result.Error, "Subscriptions");
             _all = result.Data ?? new List<CompanySubscription>();
             ApplyFilter();
+
+            // how many requests are waiting for a decision
+            var waiting = await _requests.ListAsync(true);
+            if (IsAlive && waiting.Success && waiting.Data != null)
+                btnAdd.Text = waiting.Data.Count > 0 ? "Requests (" + waiting.Data.Count + ")" : "Requests";
+        }
+
+        private async Task OpenRequestsAsync()
+        {
+            using (var dialog = new SubscriptionRequestsDialog(_requests))
+                dialog.ShowDialog(FindForm());
+            if (IsAlive) await RunAsync(LoadAsync, "Subscriptions");
         }
 
         public Task RefreshAsync()

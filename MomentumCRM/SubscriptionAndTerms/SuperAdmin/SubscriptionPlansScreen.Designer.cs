@@ -242,7 +242,7 @@
             this.colActions.Name = "actions";
             this.colActions.ReadOnly = true;
             this.colActions.SortMode = System.Windows.Forms.DataGridViewColumnSortMode.NotSortable;
-            this.colActions.Width = 190;
+            this.colActions.Width = 260;
 
             // SubscriptionPlansScreen
             this.AutoScaleDimensions = new System.Drawing.SizeF(7F, 15F);

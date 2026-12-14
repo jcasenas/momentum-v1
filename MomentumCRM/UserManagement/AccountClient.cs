@@ -1,4 +1,5 @@
 ﻿using System.Threading.Tasks;
+using MomentumCRM.domain.entities;
 
 namespace MomentumCRM.Services
 {
@@ -14,7 +15,7 @@ namespace MomentumCRM.Services
         // Changes the logged-in person's own password
         public Task<ApiResponse<object>> ChangePasswordAsync(string currentPassword, string newPassword)
         {
-            return _api.PutAsync("api/account/password", new { CurrentPassword = currentPassword, NewPassword = newPassword });
+            return _api.PutAsync("api/account/password", new Employee { CurrentPassword = currentPassword, Password = newPassword });
         }
     }
 }

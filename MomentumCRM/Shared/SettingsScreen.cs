@@ -5,6 +5,7 @@ using System.Drawing;
 using System.Linq;
 using System.Threading.Tasks;
 using System.Windows.Forms;
+using MomentumCRM.domain.entities;
 using MomentumCRM.Forms;
 using MomentumCRM.Helpers;
 using MomentumCRM.Models;
@@ -18,13 +19,16 @@ namespace MomentumCRM.UserControls
     {
         private AgencyClient _client;
         private PagerBar _pager;
-        private List<ConnectionDto> _rows = new List<ConnectionDto>();
-        private List<ConnectionDto> _shown = new List<ConnectionDto>();
-        private readonly Dictionary<int, ConnectionTestDto> _results = new Dictionary<int, ConnectionTestDto>();
+        private List<CompanyDatabase> _rows = new List<CompanyDatabase>();
+        private List<CompanyDatabase> _shown = new List<CompanyDatabase>();
+        private readonly Dictionary<int, CompanyDatabase> _results = new Dictionary<int, CompanyDatabase>();
 
         public SettingsScreen()
         {
             InitializeComponent();
+
+            chkPreview.Font = F.M(9.5f);
+            chkPreview.ForeColor = Theme.InkBlue;
 
             if (IsDesignTime) return;
 
@@ -36,6 +40,20 @@ namespace MomentumCRM.UserControls
             NativeMethods.SetCue(txtSearch, "Search by agency, server or database...");
 
             btnTestAll.Click += async (s, e) => await RunAsync(TestAllAsync, "Settings");
+
+            // Agency preview: a mock of what an agency Admin sees, with sample data only. It stays on for this run of the app.
+            chkPreview.Checked = AgencyPreviewSetting.Enabled;
+            btnPreview.Visible = chkPreview.Checked;
+            chkPreview.CheckedChanged += (s, e) =>
+            {
+                AgencyPreviewSetting.Enabled = chkPreview.Checked;
+                btnPreview.Visible = chkPreview.Checked;
+            };
+            btnPreview.Click += (s, e) =>
+            {
+                using (var preview = new AgencyPreviewForm())
+                    preview.ShowDialog(FindForm());
+            };
             txtSearch.TextChanged += (s, e) => { _pager.Reset(); ApplyFilter(); };
 
             grid.CellPainting += Grid_CellPainting;
@@ -53,7 +71,7 @@ namespace MomentumCRM.UserControls
             var result = await _client.ConnectionsAsync();
             if (!IsLatest(id)) return;
             if (!result.Success) ShowError(result.Error, "Settings");
-            _rows = result.Data ?? new List<ConnectionDto>();
+            _rows = result.Data ?? new List<CompanyDatabase>();
             ApplyFilter();
         }
 
@@ -65,7 +83,7 @@ namespace MomentumCRM.UserControls
             string term = txtSearch.Text.Trim();
 
             var filtered = _rows
-                .Where(x => term == "" || Has(x.Name, term) || Has(x.Code, term) || Has(x.ServerName, term) || Has(x.DatabaseName, term))
+                .Where(x => term == "" || Has(x.AgencyName, term) || Has(x.AgencyCode, term) || Has(x.ServerName, term) || Has(x.DatabaseName, term))
                 .ToList();
             _shown = _pager.Slice(filtered);
 
@@ -104,7 +122,7 @@ namespace MomentumCRM.UserControls
             }
 
             if (e.RowIndex >= _shown.Count) return;
-            ConnectionDto x = _shown[e.RowIndex];
+            CompanyDatabase x = _shown[e.RowIndex];
 
             using (var back = new SolidBrush(grid.Rows[e.RowIndex].Selected ? Theme.Frost : Color.White))
                 g.FillRectangle(back, cell);
@@ -116,11 +134,11 @@ namespace MomentumCRM.UserControls
 
             if (column == "agency")
             {
-                Painter.DrawAvatar(g, new Rectangle(cell.X + 16, cell.Y + (cell.Height - 34) / 2, 34, 34), x.Name);
+                Painter.DrawAvatar(g, new Rectangle(cell.X + 16, cell.Y + (cell.Height - 34) / 2, 34, 34), x.AgencyName);
                 var top = new Rectangle(cell.X + 60, cell.Y + 12, cell.Width - 66, 20);
                 var bottom = new Rectangle(cell.X + 60, cell.Y + 32, cell.Width - 66, 18);
-                Painter.DrawText(g, x.Name, F.M(10.5f), Theme.InkBlue, top, StringAlignment.Near, StringAlignment.Center);
-                Painter.DrawText(g, "AGY-" + x.Code, F.R(8.5f), Theme.StormBlue, bottom, StringAlignment.Near, StringAlignment.Center);
+                Painter.DrawText(g, x.AgencyName, F.M(10.5f), Theme.InkBlue, top, StringAlignment.Near, StringAlignment.Center);
+                Painter.DrawText(g, "AGY-" + x.AgencyCode, F.R(8.5f), Theme.StormBlue, bottom, StringAlignment.Near, StringAlignment.Center);
             }
             else if (column == "server")
                 Painter.DrawText(g, x.ServerName, F.R(10f), Theme.StormBlue, text, StringAlignment.Near, StringAlignment.Center);
@@ -135,12 +153,12 @@ namespace MomentumCRM.UserControls
             }
             else if (column == "result")
             {
-                ConnectionTestDto r;
+                CompanyDatabase r;
                 var top = new Rectangle(cell.X + 16, cell.Y + 12, cell.Width - 22, 20);
                 var bottom = new Rectangle(cell.X + 16, cell.Y + 32, cell.Width - 22, 18);
                 if (_results.TryGetValue(x.CompanyId, out r))
                 {
-                    Painter.DrawText(g, r.Ok ? "Connected" : "Failed", F.M(10.5f), r.Ok ? Theme.GreenText : Theme.RedText, top, StringAlignment.Near, StringAlignment.Center);
+                    Painter.DrawText(g, r.IsConnected ? "Connected" : "Failed", F.M(10.5f), r.IsConnected ? Theme.GreenText : Theme.RedText, top, StringAlignment.Near, StringAlignment.Center);
                     Painter.DrawText(g, r.Message ?? "", F.R(8.5f), Theme.StormBlue, bottom, StringAlignment.Near, StringAlignment.Center);
                 }
                 else
@@ -187,19 +205,19 @@ namespace MomentumCRM.UserControls
             var action = HitTestAction(e.ColumnIndex, e.RowIndex, e.X, e.Y);
             if (action == ActionKind.None) return;
 
-            ConnectionDto row = _shown[e.RowIndex];
+            CompanyDatabase row = _shown[e.RowIndex];
             if (action == ActionKind.Test) await RunAsync(() => TestOneAsync(row), "Settings");
             else await RunAsync(() => ChangeAsync(row), "Settings");
         }
 
-        private async Task TestOneAsync(ConnectionDto row)
+        private async Task TestOneAsync(CompanyDatabase row)
         {
             var result = await _client.TestAsync(row.CompanyId);
             if (!IsAlive) return;
 
             _results[row.CompanyId] = result.Success && result.Data != null
                 ? result.Data
-                : new ConnectionTestDto { Ok = false, Message = result.Error };
+                : new CompanyDatabase { IsConnected = false, Message = result.Error };
             if (IsUsable(grid)) grid.Invalidate();
         }
 
@@ -209,7 +227,7 @@ namespace MomentumCRM.UserControls
             btnTestAll.Enabled = false;
             try
             {
-                foreach (ConnectionDto row in _rows.ToList())
+                foreach (CompanyDatabase row in _rows.ToList())
                 {
                     await TestOneAsync(row);
                     if (!IsAlive) return;
@@ -221,7 +239,7 @@ namespace MomentumCRM.UserControls
             }
         }
 
-        private async Task ChangeAsync(ConnectionDto row)
+        private async Task ChangeAsync(CompanyDatabase row)
         {
             using (var dialog = new ConnectionDialog(_client, row))
             {

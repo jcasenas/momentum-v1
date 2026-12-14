@@ -1,7 +1,7 @@
-﻿using Microsoft.AspNetCore.Authorization;
+using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using MomentumCRM.api.services;
-using MomentumCRM.domain.dtos;
+using MomentumCRM.domain.session;
 using MomentumCRM.domain.entities;
 using MomentumCRM.domain.enums;
 using MomentumCRM.domain.rules;
@@ -75,7 +75,7 @@ namespace MomentumCRM.api.Controllers
                 else if (contentRequest.Customer!.Status == CustomerStatus.Paused) errors.Add("Work for this customer is paused until their overdue payment is settled.");
             }
             if (errors.Count == 0) CheckTeam(repo, request, errors);
-            if (errors.Count > 0) return BadRequest(new ErrorResponse { Errors = errors });
+            if (errors.Count > 0) return BadRequest(new { Errors = errors });
 
             return repo.Add(new Deliverable
             {
@@ -103,12 +103,12 @@ namespace MomentumCRM.api.Controllers
             if (d == null || !InScope(session, d.ContentRequest?.Customer)) return NotFound();
 
             if (d.Status == DeliverableStatus.Scheduled)
-                return BadRequest(new ErrorResponse { Errors = new List<string> { "A scheduled deliverable can't be changed." } });
+                return BadRequest(new { Errors = new List<string> { "A scheduled deliverable can't be changed." } });
 
             request.ContentRequestId = d.ContentRequestId;
             var errors = DeliverableRules.ValidateAssignment(request, false);
             if (errors.Count == 0) CheckTeam(repo, request, errors);
-            if (errors.Count > 0) return BadRequest(new ErrorResponse { Errors = errors });
+            if (errors.Count > 0) return BadRequest(new { Errors = errors });
 
             bool platformsChanged = SyncPlatforms(d, request.Platforms.Select(p => p.Platform).Distinct().ToList());
             d.Title = string.IsNullOrWhiteSpace(request.Title) ? null : request.Title.Trim();
@@ -139,7 +139,7 @@ namespace MomentumCRM.api.Controllers
             if (d == null || !InScope(session, d.ContentRequest?.Customer)) return NotFound();
 
             if (d.Status != DeliverableStatus.Assigned)
-                return BadRequest(new ErrorResponse { Errors = new List<string> { "Only a deliverable that hasn't started can be deleted." } });
+                return BadRequest(new { Errors = new List<string> { "Only a deliverable that hasn't started can be deleted." } });
 
             repo.Remove(d);
             return NoContent();
@@ -333,12 +333,12 @@ namespace MomentumCRM.api.Controllers
 
         private IActionResult Fail(string error)
         {
-            return BadRequest(new ErrorResponse { Errors = new List<string> { error } });
+            return BadRequest(new { Errors = new List<string> { error } });
         }
 
         private IActionResult Fail(List<string> errors)
         {
-            return BadRequest(new ErrorResponse { Errors = errors });
+            return BadRequest(new { Errors = errors });
         }
 
         // Fill in the names and summaries the screen shows, then drop the linked request, customer and employees so

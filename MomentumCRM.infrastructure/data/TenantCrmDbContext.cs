@@ -88,6 +88,7 @@ namespace MomentumCRM.infrastructure.data
                 // screen-only fields, filled in by the API (Password is never saved here)
                 entity.Ignore(x => x.Username);
                 entity.Ignore(x => x.Password);
+                entity.Ignore(x => x.CurrentPassword);
                 entity.Ignore(x => x.BranchName);
                 entity.Ignore(x => x.CompanyName);
 
