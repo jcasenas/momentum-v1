@@ -45,6 +45,8 @@ namespace MomentumCRM.infrastructure.data
 
         public DbSet<RetentionAction> RetentionActions => Set<RetentionAction>();
 
+        public DbSet<ReportExport> ReportExports => Set<ReportExport>();
+
         public DbSet<SyncTombstone> SyncTombstones => Set<SyncTombstone>();
 
         public TenantCrmDbContext(DbContextOptions<TenantCrmDbContext> options) : base(options) { }
@@ -616,6 +618,28 @@ namespace MomentumCRM.infrastructure.data
                 entity.HasOne(x => x.PerformedBy).WithMany().HasForeignKey(x => x.PerformedById).OnDelete(DeleteBehavior.Restrict);
                 entity.HasOne<Retainer>().WithMany().HasForeignKey(x => x.RetainerId).OnDelete(DeleteBehavior.Restrict);
                 entity.HasOne<Promotion>().WithMany().HasForeignKey(x => x.PromotionId).OnDelete(DeleteBehavior.Restrict);
+            });
+
+            // Report export history: a report saved as a PDF, by whom and when. Rows are only added.
+            builder.Entity<ReportExport>(entity =>
+            {
+                entity.HasKey(x => x.ReportExportId);
+
+                // screen-only display field, filled in by the API
+                entity.Ignore(x => x.ExportedByName);
+
+                entity.Property(x => x.Kind).HasMaxLength(20).IsRequired();
+                entity.Property(x => x.Title).HasMaxLength(100).IsRequired();
+                entity.Property(x => x.DateFrom).HasColumnType("date");
+                entity.Property(x => x.DateTo).HasColumnType("date");
+                entity.Property(x => x.FileName).HasMaxLength(200).IsRequired();
+                entity.Property(x => x.FilePath).HasMaxLength(500);
+
+                entity.HasIndex(x => x.SyncId).IsUnique();
+                entity.HasIndex(x => x.ExportedAt);
+                entity.HasIndex(x => new { x.ExportedById, x.ExportedAt });
+
+                entity.HasOne(x => x.ExportedBy).WithMany().HasForeignKey(x => x.ExportedById).OnDelete(DeleteBehavior.Restrict);
             });
 
             builder.Entity<SyncTombstone>(entity =>

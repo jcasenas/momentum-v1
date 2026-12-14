@@ -19,7 +19,6 @@ namespace MomentumCRM.Forms
     {
         private RetentionClient _client;
         private List<RetentionAction> _all = new List<RetentionAction>();
-        private bool _settingUp;
 
         public RetentionHistoryDialog()
         {
@@ -64,8 +63,8 @@ namespace MomentumCRM.Forms
 
             cboAction.Items.AddRange(new object[] { "All actions", "Offered", "Removed", "Emailed", "Email failed" });
             cboAction.SelectedIndex = 0;
-            cboAction.SelectedIndexChanged += (s, e) => { if (!_settingUp) ApplyFilter(); };
-            txtSearch.TextChanged += (s, e) => { if (!_settingUp) ApplyFilter(); };
+            cboAction.SelectedIndexChanged += (s, e) => ApplyFilter();
+            txtSearch.TextChanged += (s, e) => ApplyFilter();
             btnRefresh.Click += async (s, e) => await LoadAsync();
             btnClose.Click += (s, e) => Close();
         }

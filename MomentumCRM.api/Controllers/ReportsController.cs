@@ -5,6 +5,7 @@ using MomentumCRM.api.services;
 using MomentumCRM.domain.session;
 using MomentumCRM.domain.entities;
 using MomentumCRM.domain.enums;
+using MomentumCRM.domain.rules;
 using MomentumCRM.infrastructure.data;
 using MomentumCRM.infrastructure.repositories;
 
@@ -12,7 +13,8 @@ namespace MomentumCRM.api.Controllers
 {
     // Admin and Manager, and only on a plan with Business Intelligence.
     // Each report is a list of entities for the period; the screen turns it into the table and the PDF.
-    // Admin can pick a branch (or all); a Manager only ever gets their own branch.
+    // Admin can pick a branch (or all); a Manager only ever gets the customers they handle (inside their own branch).
+    // Every PDF a user saves is added to the export history (ReportExports). An Admin sees everyone's, a Manager only their own.
     [ApiController]
     [Authorize]
     [Route("api/reports")]
@@ -49,6 +51,16 @@ namespace MomentumCRM.api.Controllers
             return session.Role == Role.Admin ? requested : session.BranchId;
         }
 
+        // A Manager's reports only cover the customers they handle. Null for the Admin (no limit).
+        private static HashSet<int>? MyCustomers(TenantCrmDbContext ctx, UserSession session)
+        {
+            if (session.Role != Role.Manager) return null;
+            return ctx.Customers.AsNoTracking()
+                .Where(c => c.ManagerId == session.EmployeeId)
+                .Select(c => c.CustomerId)
+                .ToHashSet();
+        }
+
         private static bool InRange(DateTime date, DateTime from, DateTime to)
         {
             return date.Date >= from.Date && date.Date <= to.Date;
@@ -73,6 +85,9 @@ namespace MomentumCRM.api.Controllers
                 .Where(p => InRange(p.PaidDate, from, to))
                 .OrderBy(p => p.PaidDate)
                 .ToList();
+
+            var mine = MyCustomers(ctx, session);
+            if (mine != null) rows = rows.Where(p => p.Retainer != null && mine.Contains(p.Retainer.CustomerId)).ToList();
 
             foreach (var p in rows)
             {
@@ -105,6 +120,9 @@ namespace MomentumCRM.api.Controllers
                 rows.AddRange(repo.GetAll(kind, branch));
 
             rows = rows.Where(i => InRange(Local(i.DateLogged), from, to)).OrderBy(i => i.DateLogged).ToList();
+
+            var mine = MyCustomers(ctx, session);
+            if (mine != null) rows = rows.Where(i => mine.Contains(i.CustomerId)).ToList();
             foreach (var i in rows)
             {
                 i.CustomerName = i.Customer?.Name;
@@ -130,6 +148,9 @@ namespace MomentumCRM.api.Controllers
                 .Where(d => InRange(Local(d.CreatedAt), from, to))
                 .OrderBy(d => d.CreatedAt)
                 .ToList();
+
+            var mine = MyCustomers(ctx, session);
+            if (mine != null) rows = rows.Where(d => d.ContentRequest != null && mine.Contains(d.ContentRequest.CustomerId)).ToList();
 
             foreach (var d in rows)
             {
@@ -160,6 +181,9 @@ namespace MomentumCRM.api.Controllers
                 .OrderBy(c => c.ExpiryDate)
                 .ToList();
 
+            var mine = MyCustomers(ctx, session);
+            if (mine != null) rows = rows.Where(c => mine.Contains(c.CustomerId)).ToList();
+
             foreach (var c in rows)
             {
                 c.CustomerName = c.Customer?.Name;
@@ -181,6 +205,9 @@ namespace MomentumCRM.api.Controllers
                 .Where(r => InRange(Local(r.CreatedAt), from, to))
                 .OrderBy(r => r.CreatedAt)
                 .ToList();
+
+            var mine = MyCustomers(ctx, session);
+            if (mine != null) rows = rows.Where(r => mine.Contains(r.CustomerId)).ToList();
 
             foreach (var r in rows)
             {
@@ -209,6 +236,7 @@ namespace MomentumCRM.api.Controllers
 
             var query = ctx.Customers.AsNoTracking().Include(c => c.Branch).Include(c => c.Manager).AsQueryable();
             if (branch != null) query = query.Where(c => c.BranchId == branch);
+            if (session.Role == Role.Manager) query = query.Where(c => c.ManagerId == session.EmployeeId);
 
             var rows = query.OrderBy(c => c.Status).ThenBy(c => c.Name).ToList();
             foreach (var c in rows)
@@ -217,6 +245,52 @@ namespace MomentumCRM.api.Controllers
                 c.ManagerName = c.Manager?.FullName;
                 c.Branch = null;
                 c.Manager = null;
+            }
+            return rows;
+        }
+
+        // POST api/reports/exports   (the screen calls this after it saved a PDF; returns the new history id)
+        [HttpPost("exports")]
+        public ActionResult<int> LogExport(ReportExport x)
+        {
+            var session = TokenService.ReadSession(User);
+            var blocked = Gate(session, DateTime.Today, DateTime.Today, false);
+            if (blocked != null) return blocked;
+
+            var errors = ReportExportRules.Validate(x);
+            if (errors.Count > 0) return BadRequest(new { Errors = errors });
+
+            using var ctx = _tenants.Create(session.CompanyCode, session.ServerName, session.DatabaseName);
+            return new ReportExportRepository(ctx).Add(new ReportExport
+            {
+                Kind = x.Kind.Trim().ToLowerInvariant(),
+                Title = x.Title.Trim(),
+                DateFrom = x.DateFrom?.Date,
+                DateTo = x.DateTo?.Date,
+                BranchId = BranchFor(session, x.BranchId),
+                RowCount = x.RowCount,
+                FileName = Path.GetFileName(x.FileName.Trim()),
+                FilePath = string.IsNullOrWhiteSpace(x.FilePath) ? null : x.FilePath.Trim(),
+                ExportedById = session.EmployeeId,
+                ExportedAt = DateTime.UtcNow
+            });
+        }
+
+        // GET api/reports/exports?take=100   (newest first; the Admin sees everyone's, a Manager only their own)
+        [HttpGet("exports")]
+        public ActionResult<List<ReportExport>> Exports(int take = 100)
+        {
+            var session = TokenService.ReadSession(User);
+            var blocked = Gate(session, DateTime.Today, DateTime.Today, false);
+            if (blocked != null) return blocked;
+
+            using var ctx = _tenants.Create(session.CompanyCode, session.ServerName, session.DatabaseName);
+            var rows = new ReportExportRepository(ctx).GetRecent(session.Role == Role.Manager ? session.EmployeeId : (int?)null, Math.Clamp(take, 1, 500));
+
+            foreach (var e in rows)
+            {
+                e.ExportedByName = e.ExportedBy?.FullName;
+                e.ExportedBy = null;
             }
             return rows;
         }

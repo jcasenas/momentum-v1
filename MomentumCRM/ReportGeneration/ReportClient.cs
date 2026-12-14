@@ -53,5 +53,18 @@ namespace MomentumCRM.Services
                 return new ReportResult { Success = false, Error = response.Error ?? "The report could not be loaded." };
             return new ReportResult { Success = true, Data = build(response.Data) };
         }
+
+        // ---------- the export history ----------
+        // Adds a line to the history after a PDF was saved (returns the new id)
+        public Task<ApiResponse<int>> LogExportAsync(ReportExport export)
+        {
+            return _api.PostAsync<int>("api/reports/exports", export);
+        }
+
+        // The recent exports, newest first (an Admin sees everyone's, a Manager only their own)
+        public Task<ApiResponse<List<ReportExport>>> ExportsAsync(int take = 100)
+        {
+            return _api.GetAsync<List<ReportExport>>("api/reports/exports?take=" + take);
+        }
     }
 }

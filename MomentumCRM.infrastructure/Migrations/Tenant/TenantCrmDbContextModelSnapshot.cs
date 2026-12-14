@@ -801,6 +801,72 @@ namespace MomentumCRM.infrastructure.Migrations.Tenant
                         });
                 });
 
+            modelBuilder.Entity("MomentumCRM.domain.entities.ReportExport", b =>
+                {
+                    b.Property<int>("ReportExportId")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int");
+
+                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("ReportExportId"));
+
+                    b.Property<int?>("BranchId")
+                        .HasColumnType("int");
+
+                    b.Property<DateTime?>("DateFrom")
+                        .HasColumnType("date");
+
+                    b.Property<DateTime?>("DateTo")
+                        .HasColumnType("date");
+
+                    b.Property<DateTime>("ExportedAt")
+                        .HasColumnType("datetime2");
+
+                    b.Property<int>("ExportedById")
+                        .HasColumnType("int");
+
+                    b.Property<string>("FileName")
+                        .IsRequired()
+                        .HasMaxLength(200)
+                        .HasColumnType("nvarchar(200)");
+
+                    b.Property<string>("FilePath")
+                        .HasMaxLength(500)
+                        .HasColumnType("nvarchar(500)");
+
+                    b.Property<bool>("IsSynced")
+                        .HasColumnType("bit");
+
+                    b.Property<string>("Kind")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("nvarchar(20)");
+
+                    b.Property<int>("RowCount")
+                        .HasColumnType("int");
+
+                    b.Property<Guid>("SyncId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<string>("Title")
+                        .IsRequired()
+                        .HasMaxLength(100)
+                        .HasColumnType("nvarchar(100)");
+
+                    b.Property<DateTime>("UpdatedAt")
+                        .HasColumnType("datetime2");
+
+                    b.HasKey("ReportExportId");
+
+                    b.HasIndex("ExportedAt");
+
+                    b.HasIndex("SyncId")
+                        .IsUnique();
+
+                    b.HasIndex("ExportedById", "ExportedAt");
+
+                    b.ToTable("ReportExports");
+                });
+
             modelBuilder.Entity("MomentumCRM.domain.entities.Retainer", b =>
                 {
                     b.Property<int>("RetainerId")
@@ -1236,6 +1302,17 @@ namespace MomentumCRM.infrastructure.Migrations.Tenant
                         .OnDelete(DeleteBehavior.Restrict);
 
                     b.Navigation("Tier");
+                });
+
+            modelBuilder.Entity("MomentumCRM.domain.entities.ReportExport", b =>
+                {
+                    b.HasOne("MomentumCRM.domain.entities.Employee", "ExportedBy")
+                        .WithMany()
+                        .HasForeignKey("ExportedById")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.Navigation("ExportedBy");
                 });
 
             modelBuilder.Entity("MomentumCRM.domain.entities.Retainer", b =>

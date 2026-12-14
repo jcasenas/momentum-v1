@@ -65,7 +65,7 @@ namespace MomentumCRM.domain.rules
         {
             var errors = new List<string>();
 
-            if (string.IsNullOrEmpty(password) || password.Length < 6)
+            if (string.IsNullOrEmpty(password) || password!.Length < 6)
                 errors.Add("Password must be at least 6 characters.");
             else if (password.Length > 100)
                 errors.Add("Password must be 100 characters or less.");

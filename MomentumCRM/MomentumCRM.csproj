@@ -490,6 +490,9 @@
     <EmbeddedResource Include="FeedbackAndInquiryRecording\InteractionDialog.resx">
       <DependentUpon>InteractionDialog.cs</DependentUpon>
     </EmbeddedResource>
+    <EmbeddedResource Include="ReportGeneration\ReportsForm.resx">
+      <DependentUpon>ReportsForm.cs</DependentUpon>
+    </EmbeddedResource>
     <EmbeddedResource Include="Shared\ShellForm.resx">
       <DependentUpon>ShellForm.cs</DependentUpon>
     </EmbeddedResource>

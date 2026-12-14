@@ -60,7 +60,7 @@ namespace MomentumCRM.domain.rules
                     {
                         string name = p.Platform.ToString();
                         if (string.IsNullOrWhiteSpace(p.Caption)) errors.Add("Write the caption for " + name + ".");
-                        else if (p.Caption.Trim().Length > 1000) errors.Add("The caption for " + name + " must be 1000 characters or less.");
+                        else if (p.Caption!.Trim().Length > 1000) errors.Add("The caption for " + name + " must be 1000 characters or less.");
                         if (p.PostAt == null) errors.Add("Choose when " + name + " will be posted.");
                         else if (p.PostAt.Value.Date < today.Date) errors.Add("The posting date for " + name + " can't be in the past.");
                     }
@@ -69,7 +69,7 @@ namespace MomentumCRM.domain.rules
                 case DeliverableAction.RejectVideo:
                 case DeliverableAction.RejectCaption:
                     if (string.IsNullOrWhiteSpace(r.ReviewNote)) errors.Add("Say what needs to change.");
-                    else if (r.ReviewNote.Trim().Length > 500) errors.Add("The note must be 500 characters or less.");
+                    else if (r.ReviewNote!.Trim().Length > 500) errors.Add("The note must be 500 characters or less.");
                     break;
             }
 
@@ -78,7 +78,7 @@ namespace MomentumCRM.domain.rules
 
         private static bool IsWebLink(string? link)
         {
-            if (string.IsNullOrWhiteSpace(link) || link.Trim().Length > 500) return false;
+            if (string.IsNullOrWhiteSpace(link) || link!.Trim().Length > 500) return false;
             return Uri.TryCreate(link.Trim(), UriKind.Absolute, out var uri)
                 && (uri.Scheme == Uri.UriSchemeHttp || uri.Scheme == Uri.UriSchemeHttps);
         }

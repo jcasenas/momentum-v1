@@ -25,7 +25,7 @@ namespace MomentumCRM.domain.rules
 
             if (!string.IsNullOrWhiteSpace(x.Email))
             {
-                string email = x.Email.Trim();
+                string email = x.Email!.Trim();
                 if (email.Length > 150)
                 {
                     errors.Add("Email must be 150 characters or less.");
@@ -48,7 +48,7 @@ namespace MomentumCRM.domain.rules
                 && !PhoneFormats.TryNormalize(countryCode ?? PhoneFormats.DefaultCode, x.MobileNumber, out _, out string phoneError))
                 errors.Add(phoneError);
 
-            if (!string.IsNullOrWhiteSpace(x.InternalNotes) && x.InternalNotes.Trim().Length > 1000)
+            if (!string.IsNullOrWhiteSpace(x.InternalNotes) && x.InternalNotes!.Trim().Length > 1000)
                 errors.Add("Internal notes must be 1000 characters or less.");
 
             if (!Enum.IsDefined(typeof(ContentType), x.ContentType))
