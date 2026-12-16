@@ -278,7 +278,7 @@
     <Compile Include="Shared\Helpers\Painter.cs" />
     <Compile Include="Shared\Helpers\PhoneFormats.cs" />
     <Compile Include="Shared\Helpers\PhoneInput.cs" />
-    <Compile Include="SubscriptionAndTerms\SuperAdmin\PlatformInsights.cs" />
+    <Compile Include="BIDashboard\PlatformInsights.cs" />
     <Compile Include="ReportGeneration\ReportPdf.cs" />
     <Compile Include="Shared\Helpers\TextUtil.cs" />
     <Compile Include="Shared\Helpers\Theme.cs" />
@@ -415,10 +415,10 @@
     <Compile Include="Shared\PlaceholderScreen.cs">
       <SubType>UserControl</SubType>
     </Compile>
-    <Compile Include="SubscriptionAndTerms\SuperAdmin\PlatformOverviewScreen.cs">
+    <Compile Include="BIDashboard\PlatformOverviewScreen.cs">
       <SubType>UserControl</SubType>
     </Compile>
-    <Compile Include="SubscriptionAndTerms\SuperAdmin\PlatformOverviewScreen.Designer.cs">
+    <Compile Include="BIDashboard\PlatformOverviewScreen.Designer.cs">
       <DependentUpon>PlatformOverviewScreen.cs</DependentUpon>
     </Compile>
     <Compile Include="SubscriptionAndTerms\SuperAdmin\PlatformTermsScreen.cs">

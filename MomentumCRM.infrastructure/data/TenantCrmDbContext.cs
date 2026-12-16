@@ -47,6 +47,8 @@ namespace MomentumCRM.infrastructure.data
 
         public DbSet<ReportExport> ReportExports => Set<ReportExport>();
 
+        public DbSet<PaymentReminder> PaymentReminders => Set<PaymentReminder>();
+
         public DbSet<SyncTombstone> SyncTombstones => Set<SyncTombstone>();
 
         public TenantCrmDbContext(DbContextOptions<TenantCrmDbContext> options) : base(options) { }
@@ -640,6 +642,28 @@ namespace MomentumCRM.infrastructure.data
                 entity.HasIndex(x => new { x.ExportedById, x.ExportedAt });
 
                 entity.HasOne(x => x.ExportedBy).WithMany().HasForeignKey(x => x.ExportedById).OnDelete(DeleteBehavior.Restrict);
+            });
+
+            // Emails about overdue payments (reminders, paused and terminated notices): every attempt, sent or not. Rows are only added.
+            builder.Entity<PaymentReminder>(entity =>
+            {
+                entity.HasKey(x => x.PaymentReminderId);
+
+                // screen-only display field, filled in by the API
+                entity.Ignore(x => x.SentByName);
+
+                entity.Property(x => x.Stage).HasConversion<string>().HasMaxLength(20);
+                entity.Property(x => x.ForMonth).HasColumnType("date");
+                entity.Property(x => x.SentToEmail).HasMaxLength(150);
+                entity.Property(x => x.Error).HasMaxLength(300);
+
+                entity.HasIndex(x => x.SyncId).IsUnique();
+                entity.HasIndex(x => x.SentAt);
+                entity.HasIndex(x => new { x.RetainerId, x.ForMonth, x.Stage });
+
+                entity.HasOne<Retainer>().WithMany().HasForeignKey(x => x.RetainerId).OnDelete(DeleteBehavior.Restrict);
+                entity.HasOne<Customer>().WithMany().HasForeignKey(x => x.CustomerId).OnDelete(DeleteBehavior.Restrict);
+                entity.HasOne(x => x.SentBy).WithMany().HasForeignKey(x => x.SentById).OnDelete(DeleteBehavior.Restrict);
             });
 
             builder.Entity<SyncTombstone>(entity =>

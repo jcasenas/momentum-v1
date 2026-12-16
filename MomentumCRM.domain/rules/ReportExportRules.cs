@@ -7,7 +7,7 @@ namespace MomentumCRM.domain.rules
     // Validation for a line of the report export history. The API runs it before saving.
     public static class ReportExportRules
     {
-        public static readonly string[] Kinds = { "payments", "interactions", "production", "contracts", "requests", "customers" };
+        public static readonly string[] Kinds = { "payments", "interactions", "production", "contracts", "requests", "customers", "retention" };
 
         public static List<string> Validate(ReportExport x)
         {

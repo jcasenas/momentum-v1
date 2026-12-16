@@ -27,6 +27,10 @@ namespace MomentumCRM.UserControls
         private DateTime _lastFrom, _lastTo;                          // the last valid range, put back when a pick is refused
         private bool _settingRange;
 
+        // The number cards, in order: the page each one counts and the filter it opens with
+        private static readonly string[] KpiPages = { "Customers", "Content Requests", "Feedback & Inquiries", "Retainers & Contracts" };
+        private static readonly string[] KpiPresets = { "Active", null, "Open", "ExpiringSoon" };
+
         // The Shell listens and opens the menu item with this title
         public event Action<string> NavigateRequested;
         // Open a page already filtered: (menu title, preset)
@@ -75,10 +79,9 @@ namespace MomentumCRM.UserControls
             dtpFrom.ValueChanged += async (s, e) => await RangeChangedAsync();
             dtpTo.ValueChanged += async (s, e) => await RangeChangedAsync();
 
-            // The KPI cards open the page they count. With Business Intelligence, a chart card first explains its data.
-            string[] statTargets = { "Customers", "Content Requests", "Feedback & Inquiries", "Retainers & Contracts" };
-            string[] statPresets = { "Active", null, "Open", "ExpiringSoon" };   // Active customers, Open interactions, Contracts expiring
-            stats.ItemClicked += i => GoTo(statTargets[i], statPresets[i]);
+            // A KPI card first shows a preview of its records and what they mean; Open there goes to the page it counts.
+            // With Business Intelligence, a chart card does the same for its chart.
+            stats.ItemClicked += i => OpenKpi(i);
             Link(output, "Production");
             Link(lapse, "Payments");
             Link(pipeline, "Production");
@@ -128,6 +131,25 @@ namespace MomentumCRM.UserControls
         {
             if (preset != null && NavigatePresetRequested != null) NavigatePresetRequested(menuTitle, preset);
             else if (NavigateRequested != null) NavigateRequested(menuTitle);
+        }
+
+        // A number card: the detail window (breakdown, what it means, preview of the records), then the page if Open is pressed
+        private void OpenKpi(int index)
+        {
+            if (_view == null)
+            {
+                GoTo(KpiPages[index], KpiPresets[index]);   // still loading: nothing to preview yet
+                return;
+            }
+
+            ChartCard card;
+            ChartInsight insight = DashboardInsights.Kpi(index, _view, out card);
+            bool open;
+            using (card)
+            using (var dialog = new ChartDetailDialog(card, insight))
+                open = dialog.ShowDialog(FindForm()) == DialogResult.OK;
+
+            if (open) GoTo(KpiPages[index], KpiPresets[index]);
         }
 
         // Without Business Intelligence the Dashboard keeps the number cards and the two lists. No charts, no Reports.

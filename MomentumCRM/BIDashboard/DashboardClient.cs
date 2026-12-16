@@ -133,6 +133,12 @@ namespace MomentumCRM.Services
             foreach (CustomerStatus s in Enum.GetValues(typeof(CustomerStatus)))
                 v.CustomerStatuses.Add(new LabelCount { Label = s.ToString(), Count = customers.Count(c => c.Status == s) });
 
+            // the records behind the number cards (the detail window previews them)
+            v.Customers = customers;
+            v.Requests = requests;
+            v.Interactions = interactions;
+            v.Contracts = contracts;
+
             // for Open Retention
             v.ActiveRetainers = retainers;
             v.PaidPayments = payments;

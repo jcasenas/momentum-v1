@@ -23,7 +23,7 @@ namespace MomentumCRM.UserControls
         private static bool IsAdmin { get { return App.Session.Role == "Admin"; } }
         private static bool CanVoid { get { return App.Session.Role == "Admin" || App.Session.Role == "Manager"; } }
 
-        private enum ActionKind { None, View, Void, Review }
+        private enum ActionKind { None, View, Void, Review, Remind }
 
         private PaymentClient _client;
         private PaymentPolicyClient _policyClient;
@@ -206,11 +206,12 @@ namespace MomentumCRM.UserControls
 
         // Every row has View. A Paid row has a second button: Void (Admin or Manager), or Review when a Manager's
         // void request is waiting (Admin only). It sits at the far right.
-        private enum Second { None, Void, Review }
+        // A late (unpaid) row has Remind instead: it emails the customer a payment reminder.
+        private enum Second { None, Void, Review, Remind }
 
-        private static Second SecondFor(Payment p)
+        private Second SecondFor(Payment p)
         {
-            if (!IsPaid(p)) return Second.None;
+            if (!IsPaid(p)) return LateFor(p) != null ? Second.Remind : Second.None;
             if (p.VoidRequested) return IsAdmin ? Second.Review : Second.None;
             return CanVoid ? Second.Void : Second.None;
         }
@@ -249,6 +250,7 @@ namespace MomentumCRM.UserControls
             {
                 second.Offset(b.X, b.Y);
                 if (kind == Second.Void) Painter.DrawButton(e.Graphics, second, "Void", ButtonKind.Danger, false, true, F.B(9f));
+                else if (kind == Second.Remind) Painter.DrawButton(e.Graphics, second, "Remind", ButtonKind.Primary, false, true, F.B(9f));
                 else Painter.DrawButton(e.Graphics, second, "Review", ButtonKind.Primary, false, true, F.B(9f));
             }
         }
@@ -264,14 +266,15 @@ namespace MomentumCRM.UserControls
 
             var point = new Point(x, y);
             if (view.Contains(point)) return ActionKind.View;
-            if (second.Contains(point)) return kind == Second.Review ? ActionKind.Review : ActionKind.Void;
+            if (second.Contains(point)) return kind == Second.Review ? ActionKind.Review : kind == Second.Remind ? ActionKind.Remind : ActionKind.Void;
             return ActionKind.None;
         }
 
         private async void Grid_CellMouseClick(object sender, DataGridViewCellMouseEventArgs e)
         {
             var action = HitTestAction(e.ColumnIndex, e.RowIndex, e.X, e.Y);
-            if (action == ActionKind.View) ShowDetails(_shown[e.RowIndex]);
+            if (action == ActionKind.View) await ShowDetailsAsync(_shown[e.RowIndex]);
+            else if (action == ActionKind.Remind) await RemindAsync(_shown[e.RowIndex]);
             else if (action == ActionKind.Void) await VoidAsync(_shown[e.RowIndex]);
             else if (action == ActionKind.Review) await ReviewAsync(_shown[e.RowIndex]);
         }
@@ -282,7 +285,7 @@ namespace MomentumCRM.UserControls
         }
 
         // The full story of one payment, including the due date and how late (or early) it was
-        private void ShowDetails(Payment item)
+        private async Task ShowDetailsAsync(Payment item)
         {
             Payment late = LateFor(item);
             DateTime today = DateTime.Today;
@@ -339,9 +342,64 @@ namespace MomentumCRM.UserControls
                 fields.Add(new KeyValuePair<string, string>("Payment policy", stage));
             }
 
+            // The emails sent to the customer about this month (the daily check's reminders and the ones sent with Remind)
+            if (item.RetainerId > 0)
+            {
+                var sent = await _client.RemindersAsync(item.RetainerId, item.ForMonth);
+                if (!IsAlive) return;
+
+                if (sent.Success && sent.Data != null && sent.Data.Count > 0)
+                {
+                    PaymentReminder newest = sent.Data[0];
+                    int delivered = sent.Data.Count(x => x.IsSent);
+                    int failed = sent.Data.Count - delivered;
+                    fields.Add(new KeyValuePair<string, string>("Emails sent", delivered + (failed > 0 ? " sent, " + failed + " failed" : " sent")));
+                    fields.Add(new KeyValuePair<string, string>("Last email",
+                        Local(newest.SentAt) + " - " + StageLabel(newest.Stage) + " - "
+                        + (newest.SentById.HasValue ? "by " + (newest.SentByName ?? "a user") : "automatic")
+                        + (newest.IsSent ? "" : " - FAILED: " + newest.Error)));
+                }
+                else if (late != null)
+                {
+                    fields.Add(new KeyValuePair<string, string>("Emails sent", "None yet"));
+                }
+            }
+
             using (var dialog = new ViewDialog("Payment details", fields))
                 dialog.ShowDialog(FindForm());
             grid.ClearSelection();
+        }
+
+        private static string StageLabel(ReminderStage stage)
+        {
+            if (stage == ReminderStage.FollowUp) return "Follow-up reminder";
+            if (stage == ReminderStage.Paused) return "Work paused notice";
+            if (stage == ReminderStage.Terminated) return "Agreement ended notice";
+            return "Payment reminder";
+        }
+
+        // Emails the customer about this late payment (the "work paused" notice if the retainer is already paused)
+        private async Task RemindAsync(Payment item)
+        {
+            Payment late = LateFor(item);
+            if (late == null) return;
+
+            string days = late.DaysOverdue + (late.DaysOverdue == 1 ? " day" : " days");
+            string what = late.IsLapsePaused ? "the notice that work on their account is paused" : "a payment reminder";
+            string message = "Email " + what + " to " + item.CustomerName + "?\n\nPHP " + item.Amount.ToString("N2")
+                           + " for " + item.ForMonth.ToString("MMMM yyyy") + ", " + days + " overdue.";
+            if (MessageBox.Show(FindForm(), message, "Remind customer", MessageBoxButtons.YesNo, MessageBoxIcon.Question) != DialogResult.Yes) return;
+
+            var result = await _client.RemindAsync(item.RetainerId, item.ForMonth);
+            if (!IsAlive) return;
+
+            if (!result.Success)
+            {
+                ShowError(result.Error, "Remind customer");
+                return;
+            }
+
+            MessageBox.Show(FindForm(), "The email was sent to " + item.CustomerName + ".", "Remind customer");
         }
 
         // Admin: asks for a reason, then voids at once. Manager: asks for a reason, then sends a request to the Admin.

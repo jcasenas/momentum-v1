@@ -25,6 +25,7 @@ namespace MomentumCRM.UserControls
         private List<CompanySubscription> _plansLive = new List<CompanySubscription>();
         private List<CompanySubscription> _endingSoon = new List<CompanySubscription>();
         private List<Company> _agencyList = new List<Company>();
+        private bool _loaded;
         private readonly Dictionary<ChartCard, ChartInsight> _insights = new Dictionary<ChartCard, ChartInsight>();
 
         // The Shell listens and opens the menu item with this title
@@ -49,13 +50,12 @@ namespace MomentumCRM.UserControls
             _agencies = new AgencyClient(App.Api);
             _platform = new PlatformClient(App.Api);
 
-            // KPI cards open the page they count; chart cards explain their data first
-            string[] statTargets = { "Agencies", "Subscriptions", "Subscriptions", "Subscriptions" };
-            stats.ItemClicked += i => GoTo(statTargets[i]);
+            // every card (KPI or chart) explains its numbers first, then can open the page it belongs to
+            stats.ItemClicked += i => OpenKpi(i);
             Link(byPlan, "Subscriptions");
-            Link(seats, "Agencies");
+            Link(seats, "User Management");
             Link(ending, "Subscriptions");
-            Link(status, "Agencies");
+            Link(status, "User Management");
 
             Load += async (s, e) => await RunAsync(LoadAsync, "Overview");
         }
@@ -80,6 +80,22 @@ namespace MomentumCRM.UserControls
                 }
                 else GoTo(menuTitle);
             };
+        }
+
+        private void OpenKpi(int index)
+        {
+            string[] pages = { "User Management", "Subscriptions", "Subscriptions", "Subscriptions" };
+            if (_loaded == false)
+            {
+                GoTo(pages[index]);
+                return;
+            }
+            ChartCard card;
+            ChartInsight insight = PlatformInsights.Kpi(index, _agencyList, _plansLive, _endingSoon, out card);
+            using (var dialog = new ChartDetailDialog(card, insight))
+            {
+                if (dialog.ShowDialog(FindForm()) == DialogResult.OK) GoTo(insight.OpenPage);
+            }
         }
 
         private void GoTo(string menuTitle)
@@ -124,7 +140,7 @@ namespace MomentumCRM.UserControls
                 new[] { (list.Count - suspended) + " active, " + suspended + " suspended", "of " + list.Count + " agencies", "Renew them in Subscriptions", "from the active plans" },
                 new[] { Theme.Base, Theme.GreenText, Hex("#F0A23C"), Hex("#8E5BD1") });
 
-            _plansLive = live; _endingSoon = endingSoon; _agencyList = list;
+            _plansLive = live; _endingSoon = endingSoon; _agencyList = list; _loaded = true;
 
             // agencies by plan
             var plans = live.GroupBy(s => s.PlanName).OrderByDescending(g => g.Count()).ToList();

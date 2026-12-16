@@ -4,7 +4,9 @@ using MomentumCRM.infrastructure.data;
 namespace MomentumCRM.api.services
 {
     // Looks for late payments in every agency a minute after the API starts and then every few hours.
-    // It only raises notices for the Admin; it never pauses or ends anything. Turn it off with Lapse:CheckEnabled = false.
+    // It raises notices for the Admin and emails the customers' payment reminders (7 days overdue, and once more a week later).
+    // It never pauses or ends anything: the Admin approves that, and the customer is emailed then.
+    // Turn it off with Lapse:CheckEnabled = false.
     public class LapseBackgroundService : BackgroundService
     {
         private readonly IServiceProvider _services;
@@ -41,6 +43,7 @@ namespace MomentumCRM.api.services
                 using var scope = _services.CreateScope();
                 var master = scope.ServiceProvider.GetRequiredService<MasterCrmDbContext>();
                 var tenants = scope.ServiceProvider.GetRequiredService<TenantDbContextFactory>();
+                var email = new BrevoEmailSender(_config);
 
                 var databases = await master.CompanyDatabases.AsNoTracking().Include(d => d.Company).Where(d => d.IsActive).ToListAsync();
                 foreach (var d in databases)
@@ -53,6 +56,9 @@ namespace MomentumCRM.api.services
                         using var ctx = tenants.Create(d.Company.CompanyCode, d.ServerName, d.DatabaseName);
                         int created = new LapseService(ctx).Check();
                         if (created > 0) _logger.LogInformation("Lapse check for {Company}: {Count} new notices.", d.Company.CompanyCode, created);
+
+                        int emailed = await new PaymentReminderService(ctx, email).RunAutoAsync(d.Company.CompanyName);
+                        if (emailed > 0) _logger.LogInformation("Payment reminders for {Company}: {Count} emailed.", d.Company.CompanyCode, emailed);
                     }
                     catch (Exception ex)
                     {

@@ -748,6 +748,73 @@ namespace MomentumCRM.infrastructure.Migrations.Tenant
                         });
                 });
 
+            modelBuilder.Entity("MomentumCRM.domain.entities.PaymentReminder", b =>
+                {
+                    b.Property<int>("PaymentReminderId")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int");
+
+                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("PaymentReminderId"));
+
+                    b.Property<int>("CustomerId")
+                        .HasColumnType("int");
+
+                    b.Property<int>("DaysOverdue")
+                        .HasColumnType("int");
+
+                    b.Property<string>("Error")
+                        .HasMaxLength(300)
+                        .HasColumnType("nvarchar(300)");
+
+                    b.Property<DateTime>("ForMonth")
+                        .HasColumnType("date");
+
+                    b.Property<bool>("IsSent")
+                        .HasColumnType("bit");
+
+                    b.Property<bool>("IsSynced")
+                        .HasColumnType("bit");
+
+                    b.Property<int>("RetainerId")
+                        .HasColumnType("int");
+
+                    b.Property<DateTime>("SentAt")
+                        .HasColumnType("datetime2");
+
+                    b.Property<int?>("SentById")
+                        .HasColumnType("int");
+
+                    b.Property<string>("SentToEmail")
+                        .HasMaxLength(150)
+                        .HasColumnType("nvarchar(150)");
+
+                    b.Property<string>("Stage")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("nvarchar(20)");
+
+                    b.Property<Guid>("SyncId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<DateTime>("UpdatedAt")
+                        .HasColumnType("datetime2");
+
+                    b.HasKey("PaymentReminderId");
+
+                    b.HasIndex("CustomerId");
+
+                    b.HasIndex("SentAt");
+
+                    b.HasIndex("SentById");
+
+                    b.HasIndex("SyncId")
+                        .IsUnique();
+
+                    b.HasIndex("RetainerId", "ForMonth", "Stage");
+
+                    b.ToTable("PaymentReminders");
+                });
+
             modelBuilder.Entity("MomentumCRM.domain.entities.Promotion", b =>
                 {
                     b.Property<int>("PromotionId")
@@ -1292,6 +1359,28 @@ namespace MomentumCRM.infrastructure.Migrations.Tenant
                     b.Navigation("VoidRequestedBy");
 
                     b.Navigation("VoidedBy");
+                });
+
+            modelBuilder.Entity("MomentumCRM.domain.entities.PaymentReminder", b =>
+                {
+                    b.HasOne("MomentumCRM.domain.entities.Customer", null)
+                        .WithMany()
+                        .HasForeignKey("CustomerId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("MomentumCRM.domain.entities.Retainer", null)
+                        .WithMany()
+                        .HasForeignKey("RetainerId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("MomentumCRM.domain.entities.Employee", "SentBy")
+                        .WithMany()
+                        .HasForeignKey("SentById")
+                        .OnDelete(DeleteBehavior.Restrict);
+
+                    b.Navigation("SentBy");
                 });
 
             modelBuilder.Entity("MomentumCRM.domain.entities.Promotion", b =>

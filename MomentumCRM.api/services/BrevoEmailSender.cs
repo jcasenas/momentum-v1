@@ -6,6 +6,8 @@ namespace MomentumCRM.api.services
 {
     // Sends one email through Brevo's transactional API (POST /v3/smtp/email).
     // Settings (user-secrets or appsettings, never in source): Brevo:ApiKey, Brevo:SenderEmail (a sender verified in Brevo), Brevo:SenderName
+    // Optional: Email:TestRedirectTo. When it is set, EVERY email goes to that address instead of the customer,
+    // so test and sample data can never email a real person. The subject starts with "For <customer name> - " so you can tell whose it was.
     public class BrevoEmailSender
     {
         private static readonly HttpClient Http = new HttpClient { Timeout = TimeSpan.FromSeconds(15) };
@@ -13,12 +15,14 @@ namespace MomentumCRM.api.services
         private readonly string _apiKey;
         private readonly string _senderEmail;
         private readonly string _senderName;
+        private readonly string _redirectTo;
 
         public BrevoEmailSender(IConfiguration config)
         {
             _apiKey = config["Brevo:ApiKey"] ?? "";
             _senderEmail = config["Brevo:SenderEmail"] ?? "";
             _senderName = config["Brevo:SenderName"] ?? "Momentum";
+            _redirectTo = (config["Email:TestRedirectTo"] ?? "").Trim();
         }
 
         public bool IsConfigured => _apiKey.Length > 0 && _senderEmail.Length > 0;
@@ -27,6 +31,13 @@ namespace MomentumCRM.api.services
         public async Task<string?> SendAsync(string toEmail, string toName, string subject, string html)
         {
             if (!IsConfigured) return "Email isn't set up on the server yet (Brevo:ApiKey and Brevo:SenderEmail).";
+
+            if (_redirectTo.Length > 0)
+            {
+                subject = "For " + toName + " - " + subject;
+                toEmail = _redirectTo;
+                toName = "Momentum test inbox";
+            }
 
             var body = JsonSerializer.Serialize(new
             {

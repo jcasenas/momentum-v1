@@ -20,10 +20,12 @@ namespace MomentumCRM.api.Controllers
     public class PaymentsController : ControllerBase
     {
         private readonly TenantDbContextFactory _tenants;
+        private readonly BrevoEmailSender _email;
 
-        public PaymentsController(TenantDbContextFactory tenants)
+        public PaymentsController(TenantDbContextFactory tenants, IConfiguration config)
         {
             _tenants = tenants;
+            _email = new BrevoEmailSender(config);
         }
 
         // Admin sees every branch; Managers only their own branch
@@ -279,6 +281,65 @@ namespace MomentumCRM.api.Controllers
                           admin + " rejected the request to void " + Describe(p) + ". Reason: " + Short(reason));
             repo.Save();
             return NoContent();
+        }
+
+        // PUT api/payments/remind   (the body is a Payment with RetainerId and ForMonth: the overdue month)
+        // Emails the customer a payment reminder, or the "work paused" notice when the retainer is paused for lateness.
+        // Admin and Manager (a Manager only in their own branch). One of the same email a day, so a customer is never flooded.
+        [HttpPut("remind")]
+        public async Task<IActionResult> Remind(Payment request)
+        {
+            var session = TokenService.ReadSession(User);
+            if (session.Role != Role.Admin && session.Role != Role.Manager) return Forbid();
+
+            using var ctx = _tenants.Create(session.CompanyCode, session.ServerName, session.DatabaseName);
+            var repo = new PaymentRepository(ctx);
+
+            var retainer = repo.FindRetainer(request.RetainerId);
+            if (retainer == null || !InScope(session, retainer.Customer)) return NotFound();
+
+            var lapse = new LapseService(ctx, session);
+            var forMonth = new DateTime(request.ForMonth.Year, request.ForMonth.Month, 1);
+            var item = lapse.FindOverdue(null, retainer.RetainerId).FirstOrDefault();
+            if (item == null || item.ForMonth != forMonth)
+                return Problems("This payment is not overdue, so there is nothing to remind the customer about.");
+
+            ReminderStage stage = lapse.IsLapsePaused(retainer.RetainerId) ? ReminderStage.Paused : ReminderStage.Reminder;
+            var service = new PaymentReminderService(ctx, _email);
+
+            var last = service.LastSent(retainer.RetainerId, forMonth, stage);
+            if (last != null && last.SentAt > DateTime.UtcNow.AddHours(-24))
+                return Problems("This email was already sent to the customer in the last 24 hours.");
+
+            string? error = await service.SendAsync(retainer, forMonth, stage, session.EmployeeId, session.CompanyName);
+            if (error != null) return Problems(error);
+            return NoContent();
+        }
+
+        // GET api/payments/reminders?retainerId=5&forMonth=2026-12-01   (the emails sent about that month, newest first)
+        [HttpGet("reminders")]
+        public ActionResult<List<PaymentReminder>> Reminders(int retainerId, DateTime forMonth)
+        {
+            var session = TokenService.ReadSession(User);
+            if (session.Role != Role.Admin && session.Role != Role.Manager) return Forbid();
+
+            using var ctx = _tenants.Create(session.CompanyCode, session.ServerName, session.DatabaseName);
+            var retainer = new PaymentRepository(ctx).FindRetainer(retainerId);
+            if (retainer == null || !InScope(session, retainer.Customer)) return NotFound();
+
+            var month = new DateTime(forMonth.Year, forMonth.Month, 1);
+            var list = ctx.PaymentReminders.AsNoTracking()
+                .Include(x => x.SentBy)
+                .Where(x => x.RetainerId == retainerId && x.ForMonth == month)
+                .OrderByDescending(x => x.SentAt)
+                .Take(20)
+                .ToList();
+            foreach (var x in list)
+            {
+                x.SentByName = x.SentBy?.FullName;
+                x.SentBy = null;
+            }
+            return list;
         }
 
         // =============== helpers ===============

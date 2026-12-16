@@ -94,22 +94,22 @@ namespace MomentumCRM.Forms
 
             // The Super Admin has no agency database, so it only sees the platform screens
             AddMenu(role, "Overview", superAdmin, () => new PlatformOverviewScreen());
-            AddMenu(role, "Agencies", superAdmin, () => new AgenciesScreen());
+            AddMenu(role, "User Management", superAdmin, () => new AgenciesScreen());
             AddMenu(role, "Subscriptions", superAdmin, () => new SubscriptionsScreen());
-            AddMenu(role, "Subscription Plans", superAdmin, () => new SubscriptionPlansScreen());
+            AddMenu(role, "Plans", superAdmin, () => new SubscriptionPlansScreen());
             AddMenu(role, "Terms & Conditions", superAdmin, () => new PlatformTermsScreen());
             AddMenu(role, "Settings", superAdmin, () => new SettingsScreen());
 
             AddMenu(role, "Dashboard", adminManager, () => new DashboardScreen());
-            AddMenu(role, "Customers", adminManager, () => new CustomersScreen());
+            AddMenu(role, "Customer Management", adminManager, () => new CustomersScreen());
             AddMenu(role, "Retainers & Contracts", adminManager, () => new RetainersContractsScreen());
-            AddMenu(role, "Payments", adminManager, () => new PaymentsScreen());
-            AddMenu(role, "Promotions", adminOnly, () => new PromotionsScreen());
+            AddMenu(role, "Payment Recording", adminManager, () => new PaymentsScreen());
+            AddMenu(role, "Promotion Management", adminOnly, () => new PromotionsScreen());
             AddMenu(role, "Content Requests", adminManager, () => new ContentRequestsScreen());
-            AddMenu(role, "Production", adminManager, () => new ProductionScreen());
-            AddMenu(role, "My Tasks", new[] { "Staff" }, () => new ProductionScreen());
+            AddMenu(role, "Content Deliverables", adminManager, () => new ProductionScreen());
+            AddMenu(role, "My Deliverables", new[] { "Staff" }, () => new ProductionScreen());
             AddMenu(role, "Feedback & Inquiries", everyone, () => new FeedbackInquiriesScreen());
-            AddMenu(role, "Users", adminOnly, () => new UsersScreen());
+            AddMenu(role, "User Management", adminOnly, () => new UsersScreen());
             AddMenu(role, "Settings", adminOnly, () => new SettingsTabsScreen());   // branches, subscription and terms in tabs
         }
 

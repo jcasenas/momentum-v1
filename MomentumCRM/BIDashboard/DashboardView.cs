@@ -28,6 +28,12 @@ namespace MomentumCRM.Models
         public List<ExpiringContract> ExpiringAll { get; set; } = new List<ExpiringContract>();         // every one within 30 days
         public List<LabelCount> CustomerStatuses { get; set; } = new List<LabelCount>();
 
+        // The records behind the four number cards (the detail window previews them)
+        public List<Customer> Customers { get; set; } = new List<Customer>();
+        public List<ContentRequest> Requests { get; set; } = new List<ContentRequest>();               // waiting for approval
+        public List<CustomerInteraction> Interactions { get; set; } = new List<CustomerInteraction>(); // not resolved yet
+        public List<Contract> Contracts { get; set; } = new List<Contract>();                          // ending within 30 days
+
         // What Open Retention needs to say why a customer is at risk
         public List<Retainer> ActiveRetainers { get; set; } = new List<Retainer>();
         public List<Payment> PaidPayments { get; set; } = new List<Payment>();

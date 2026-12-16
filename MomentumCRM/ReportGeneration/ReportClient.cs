@@ -35,9 +35,10 @@ namespace MomentumCRM.Services
                 case "payments": result = await Run<Payment>("payments", query, ReportBuilder.Payments); break;
                 case "interactions": result = await Run<CustomerInteraction>("interactions", query, ReportBuilder.Interactions); break;
                 case "production": result = await Run<Deliverable>("production", query, ReportBuilder.Production); break;
-                case "contracts": result = await Run<Contract>("contracts", query, ReportBuilder.Contracts); break;
+                case "contracts": result = await RunContracts(query, branchId); break;
                 case "requests": result = await Run<ContentRequest>("requests", query, ReportBuilder.Requests); break;
                 case "customers": result = await Run<Customer>("customers", query, ReportBuilder.Customers); break;
+                case "retention": result = await Run<RetentionAction>("retention", query, ReportBuilder.Retention); break;
                 default: return new ReportResult { Success = false, Error = "Unknown report." };
             }
 
@@ -52,6 +53,20 @@ namespace MomentumCRM.Services
             if (!response.Success || response.Data == null)
                 return new ReportResult { Success = false, Error = response.Error ?? "The report could not be loaded." };
             return new ReportResult { Success = true, Data = build(response.Data) };
+        }
+
+        // The contracts ending in the period, with the retainer each customer is on
+        private async Task<ReportResult> RunContracts(string query, int? branchId)
+        {
+            var contracts = await _api.GetAsync<List<Contract>>("api/reports/contracts" + query);
+            if (!contracts.Success || contracts.Data == null)
+                return new ReportResult { Success = false, Error = contracts.Error ?? "The report could not be loaded." };
+
+            var retainers = await _api.GetAsync<List<Retainer>>("api/reports/retainers" + (branchId.HasValue ? "?branchId=" + branchId.Value : ""));
+            if (!retainers.Success || retainers.Data == null)
+                return new ReportResult { Success = false, Error = retainers.Error ?? "The retainers could not be loaded." };
+
+            return new ReportResult { Success = true, Data = ReportBuilder.Contracts(contracts.Data, retainers.Data) };
         }
 
         // ---------- the export history ----------

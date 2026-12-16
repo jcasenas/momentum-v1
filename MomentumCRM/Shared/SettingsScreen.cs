@@ -41,14 +41,9 @@ namespace MomentumCRM.UserControls
 
             btnTestAll.Click += async (s, e) => await RunAsync(TestAllAsync, "Settings");
 
-            // Agency preview: a mock of what an agency Admin sees, with sample data only. It stays on for this run of the app.
-            chkPreview.Checked = AgencyPreviewSetting.Enabled;
-            btnPreview.Visible = chkPreview.Checked;
-            chkPreview.CheckedChanged += (s, e) =>
-            {
-                AgencyPreviewSetting.Enabled = chkPreview.Checked;
-                btnPreview.Visible = chkPreview.Checked;
-            };
+            // Agency preview: a mock of what an agency Admin sees, with sample data only. Always available, no switch to turn on.
+            chkPreview.Visible = false;   // the old on/off switch is not needed any more (delete it in the Designer when convenient)
+            btnPreview.Visible = true;
             btnPreview.Click += (s, e) =>
             {
                 using (var preview = new AgencyPreviewForm())

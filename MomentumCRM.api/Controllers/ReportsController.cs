@@ -223,6 +223,66 @@ namespace MomentumCRM.api.Controllers
             return rows;
         }
 
+        // GET api/reports/retention   (the customer actions history: promotions offered or removed and the emails about them, by the date they were done)
+        [HttpGet("retention")]
+        public ActionResult<List<RetentionAction>> Retention(DateTime from, DateTime to, int? branchId)
+        {
+            var session = TokenService.ReadSession(User);
+            var blocked = Gate(session, from, to, true);
+            if (blocked != null) return blocked;
+
+            using var ctx = _tenants.Create(session.CompanyCode, session.ServerName, session.DatabaseName);
+            int? branch = BranchFor(session, branchId);
+
+            var query = ctx.RetentionActions.AsNoTracking().Include(a => a.Customer).Include(a => a.PerformedBy).AsQueryable();
+            if (branch != null) query = query.Where(a => a.Customer != null && a.Customer.BranchId == branch);
+
+            var rows = query.OrderBy(a => a.PerformedAt).ToList()
+                .Where(a => InRange(Local(a.PerformedAt), from, to))
+                .ToList();
+
+            var mine = MyCustomers(ctx, session);
+            if (mine != null) rows = rows.Where(a => mine.Contains(a.CustomerId)).ToList();
+
+            foreach (var a in rows)
+            {
+                a.CustomerName = a.Customer?.Name;
+                a.PerformedByName = a.PerformedBy?.FullName;
+                a.Customer = null;
+                a.PerformedBy = null;
+            }
+            return rows;
+        }
+
+        // GET api/reports/retainers?branchId=2   (the current retainers with their tier and promotion; the Contracts report joins them to the contracts)
+        [HttpGet("retainers")]
+        public ActionResult<List<Retainer>> Retainers(int? branchId)
+        {
+            var session = TokenService.ReadSession(User);
+            var blocked = Gate(session, DateTime.Today, DateTime.Today, false);
+            if (blocked != null) return blocked;
+
+            using var ctx = _tenants.Create(session.CompanyCode, session.ServerName, session.DatabaseName);
+            int? branch = BranchFor(session, branchId);
+
+            var query = ctx.Retainers.AsNoTracking()
+                .Include(r => r.Customer).Include(r => r.Tier).Include(r => r.Promotion)
+                .Where(r => !r.IsArchived && (r.Status == RetainerStatus.Active || r.Status == RetainerStatus.Paused))
+                .AsQueryable();
+            if (branch != null) query = query.Where(r => r.Customer != null && r.Customer.BranchId == branch);
+
+            var rows = query.ToList();
+            var mine = MyCustomers(ctx, session);
+            if (mine != null) rows = rows.Where(r => mine.Contains(r.CustomerId)).ToList();
+
+            foreach (var r in rows)
+            {
+                r.CustomerName = r.Customer?.Name;
+                r.Customer = null;
+            }
+            return rows;
+        }
+
         // GET api/reports/customers   (every customer; the Dashboard's "Customers by status" table, no dates)
         [HttpGet("customers")]
         public ActionResult<List<Customer>> Customers(int? branchId)

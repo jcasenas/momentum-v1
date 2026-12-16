@@ -89,6 +89,8 @@ bool seedOnStartup = app.Configuration.GetValue<bool>("Seed:RunOnStartup", false
 bool migrateOnStartup = app.Configuration.GetValue<bool>("MigrateOnStartup", false);
 bool seedSampleData = app.Configuration.GetValue<bool>("Seed:SampleData", false);
 bool resetProduction = app.Configuration.GetValue<bool>("Seed:ResetProduction", false);
+bool seedTenantB = app.Configuration.GetValue<bool>("Seed:TenantB", false);
+bool seedTenantBBulk = app.Configuration.GetValue<bool>("Seed:TenantBBulk", false);
 
 if (seedOnStartup)
     await DatabaseSeeder.SeedAsync(app.Services, app.Configuration);
@@ -117,6 +119,12 @@ if (seedSampleData)
     await TenantCProductionSampleSeeder.SeedTenantCProductionAsync(app.Services, app.Logger, resetProduction);
     await TenantCLapseDemoSeeder.SeedTenantCLapseDemoAsync(app.Services, app.Logger);   // makes the payments realistic for the lapse policy
 }
+
+if (seedTenantB)
+    await TenantBSampleDataSeeder.SeedTenantBAsync(app.Services, app.Logger);
+
+if (seedTenantBBulk)
+    await TenantBBulkSeeder.SeedAsync(app.Services, app.Logger);
 
 app.UseAuthentication();
 app.UseAuthorization();

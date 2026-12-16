@@ -19,10 +19,12 @@ namespace MomentumCRM.api.Controllers
     public class NotificationsController : ControllerBase
     {
         private readonly TenantDbContextFactory _tenants;
+        private readonly BrevoEmailSender _email;
 
-        public NotificationsController(TenantDbContextFactory tenants)
+        public NotificationsController(TenantDbContextFactory tenants, IConfiguration config)
         {
             _tenants = tenants;
+            _email = new BrevoEmailSender(config);
         }
 
         // The notices meant for the person asking: a Manager sees the ones addressed to them, the Admin the rest
@@ -82,9 +84,9 @@ namespace MomentumCRM.api.Controllers
             return NoContent();
         }
 
-        // PUT api/notifications/5/approve   (pause the work, or end the contract)
+        // PUT api/notifications/5/approve   (pause the work, or end the contract; the customer is then emailed what happened)
         [HttpPut("{id}/approve")]
-        public IActionResult Approve(int id)
+        public async Task<IActionResult> Approve(int id)
         {
             var session = TokenService.ReadSession(User);
             if (session.Role != Role.Admin) return Forbid();
@@ -146,6 +148,10 @@ namespace MomentumCRM.api.Controllers
 
             lapse.Close(n, NotificationStatus.Approved);
             ctx.SaveChanges();
+
+            // Now that it is true, tell the customer. A failed email never undoes the decision: it is logged, and Remind on the Payments screen can send it again.
+            ReminderStage told = n.Type == NotificationType.PausePending ? ReminderStage.Paused : ReminderStage.Terminated;
+            await new PaymentReminderService(ctx, _email).SendAsync(n.RetainerId, n.ForMonth, told, session.EmployeeId, session.CompanyName);
             return NoContent();
         }
 

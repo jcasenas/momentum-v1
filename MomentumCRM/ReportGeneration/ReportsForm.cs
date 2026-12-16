@@ -19,8 +19,8 @@ namespace MomentumCRM.Forms
     // Every saved PDF is added to the export history at the bottom: open it again, or re-generate it from the same filters.
     public partial class ReportsForm : Form
     {
-        private static readonly string[] Titles = { "Payments received", "Customer interactions", "Production output", "Contracts expiring", "Content requests" };
-        private static readonly string[] Kinds = { "payments", "interactions", "production", "contracts", "requests" };
+        private static readonly string[] Titles = { "Payments Report", "Customer Interactions Report", "Production Output Report", "Contracts & Retainers Report", "Content Requests Report", "Retention Report" };
+        private static readonly string[] Kinds = { "payments", "interactions", "production", "contracts", "requests", "retention" };
 
         private ReportClient _client;
         private ReportTable _report;

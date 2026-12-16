@@ -1,4 +1,5 @@
-﻿using System.Collections.Generic;
+﻿using System;
+using System.Collections.Generic;
 using System.Threading.Tasks;
 using MomentumCRM.domain.entities;
 using MomentumCRM.Models;
@@ -53,6 +54,18 @@ namespace MomentumCRM.Services
         public Task<ApiResponse<object>> RejectVoidAsync(int id, string reason)
         {
             return _api.PutAsync("api/payments/" + id + "/void-request/reject", new Payment { VoidReason = reason });
+        }
+
+        // Admin or Manager: emails the customer a reminder for an overdue month (or the "work paused" notice when the retainer is paused for lateness)
+        public Task<ApiResponse<object>> RemindAsync(int retainerId, DateTime forMonth)
+        {
+            return _api.PutAsync("api/payments/remind", new Payment { RetainerId = retainerId, ForMonth = forMonth });
+        }
+
+        // The emails sent about one retainer's month, newest first
+        public Task<ApiResponse<List<PaymentReminder>>> RemindersAsync(int retainerId, DateTime forMonth)
+        {
+            return _api.GetAsync<List<PaymentReminder>>("api/payments/reminders?retainerId=" + retainerId + "&forMonth=" + forMonth.ToString("yyyy-MM-dd"));
         }
     }
 }
