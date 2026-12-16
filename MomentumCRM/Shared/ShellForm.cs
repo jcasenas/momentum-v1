@@ -362,9 +362,31 @@ namespace MomentumCRM.Forms
         // Same, but the page opens already filtered (for example Customers with "Active")
         private void OpenByTitle(string title, string preset)
         {
-            MenuEntry entry = _menu.FirstOrDefault(m => m.Title == title);
+            MenuEntry entry = FindEntry(title);
             if (entry == null) return;
             BeginInvoke(new Action(() => { if (!IsDisposed) Select(entry, preset); }));
+        }
+
+        // Screens and cards ask for a page by its older or shorter name; these are the menu titles they now mean
+        private static readonly Dictionary<string, string[]> TitleAliases = new Dictionary<string, string[]>(StringComparer.OrdinalIgnoreCase)
+        {
+            { "Customers", new[] { "Customer Management" } },
+            { "Payments", new[] { "Payment Recording" } },
+            { "Production", new[] { "Content Deliverables", "My Deliverables" } },
+            { "Agencies", new[] { "User Management" } }
+        };
+
+        private MenuEntry FindEntry(string title)
+        {
+            MenuEntry entry = _menu.FirstOrDefault(m => m.Title == title);
+            string[] names;
+            if (entry == null && TitleAliases.TryGetValue(title ?? "", out names))
+                foreach (string name in names)
+                {
+                    entry = _menu.FirstOrDefault(m => m.Title == name);
+                    if (entry != null) break;
+                }
+            return entry;
         }
 
         private void Select(MenuEntry entry, string preset = null)
